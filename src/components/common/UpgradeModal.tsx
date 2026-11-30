@@ -17,7 +17,21 @@ import { isPaddleConfigured, openPaddleCheckout } from '../../utils/paddle';
 
 export function UpgradeModal() {
   const { user } = useAuth();
-  const { tier, usage, upgradeModalOpen, upgradeReason, closeUpgradeModal } = useSubscription();
+  const {
+    tier,
+    usage,
+    currentPeriodEnd,
+    trialEndsAt,
+    cancelAtPeriodEnd,
+    hasPaddleCustomer,
+    hasPaddleSubscription,
+    upgradeModalOpen,
+    upgradeReason,
+    closeUpgradeModal,
+    cancelSubscription,
+    resumeSubscription,
+    openBillingPortal,
+  } = useSubscription();
   const { locale, t } = useLanguage();
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -174,6 +188,49 @@ export function UpgradeModal() {
 
             {/* Scrollable Comparison Cards */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-7 space-y-4">
+              {/* Billing Portal / Resume Bar for Active Paid Subscribers */}
+              {tier !== 'free' && (hasPaddleCustomer || cancelAtPeriodEnd) && (
+                <div className="rounded-2xl border border-white/[0.08] bg-black/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-[#D1D1D6]">
+                    {cancelAtPeriodEnd
+                      ? t('billing.cancelsOnBanner')
+                          .replace(
+                            '{date}',
+                            new Date(
+                              currentPeriodEnd || trialEndsAt || Date.now()
+                            ).toLocaleDateString(locale === 'es' ? 'es-ES' : 'en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })
+                          )
+                          .replace('{plan}', t(`billing.plan.${tier}` as const))
+                      : t('billing.manageSubtitleModal')}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasPaddleCustomer && (
+                      <button
+                        type="button"
+                        onClick={() => void openBillingPortal()}
+                        className="h-9 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 text-xs font-semibold text-white hover:bg-white/[0.12] transition-all"
+                      >
+                        {t('billing.managePaymentInvoices')}
+                      </button>
+                    )}
+                    {cancelAtPeriodEnd && hasPaddleSubscription && (
+                      <button
+                        type="button"
+                        onClick={() => void resumeSubscription()}
+                        style={{ color: 'var(--accent-foreground)' }}
+                        className="bg-dynamic-accent h-9 rounded-xl px-3 text-xs font-semibold hover:opacity-90 transition-all"
+                      >
+                        {t('billing.resumeSubscription')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {checkoutError && (
                 <div className="rounded-2xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
                   {checkoutError}
@@ -387,11 +444,16 @@ export function UpgradeModal() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         const target = pendingDowngradeTier;
                         setPendingDowngradeTier(null);
                         if (target === 'plus') {
                           void executeCheckout('plus');
+                        } else if (hasPaddleSubscription) {
+                          const res = await cancelSubscription();
+                          if (!res.ok && res.error) {
+                            setCheckoutError(res.error);
+                          }
                         } else {
                           setCheckoutError(t('billing.cancelViaPaddleNotice'));
                         }

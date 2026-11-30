@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   ChevronRight,
   Cloud,
@@ -135,7 +136,8 @@ function SidebarTooltip({ label, show }: { label: string; show: boolean }) {
 export function AppShell() {
   const { user, syncStatus, signOut, updateUserPreferences, applyAutoBilling } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
-  const { tier, status, trialDaysLeft, lockedIds, openUpgradeModal } = useSubscription();
+  const { tier, status, trialDaysLeft, graceDaysLeft, lockedIds, openUpgradeModal, openBillingPortal } =
+    useSubscription();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [logoSrc, setLogoSrc] = useState('/assets/brand/growy-logo.svg');
@@ -607,6 +609,23 @@ export function AppShell() {
           className="relative z-10 flex-1 min-w-0 min-h-0 lg:h-screen overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8"
         >
           <div className="mx-auto max-w-7xl w-full">
+            {status === 'past_due' && graceDaysLeft !== null && graceDaysLeft > 0 && (
+              <div className="mb-5 rounded-2xl border border-coral/40 bg-coral/15 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-sm text-white">
+                  <AlertTriangle className="h-4 w-4 text-coral shrink-0 mt-0.5" />
+                  <span>
+                    {t('billing.graceBannerText').replace('{n}', String(graceDaysLeft))}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void openBillingPortal()}
+                  className="h-10 shrink-0 rounded-xl bg-coral px-4 text-xs font-semibold text-[#1A1A1C] hover:bg-coral/90 active:scale-95 transition-all"
+                >
+                  {t('billing.updatePaymentMethod')}
+                </button>
+              </div>
+            )}
             <AnimatePresence mode="wait">
               {activeTab === 'settings' ? (
                 <motion.div

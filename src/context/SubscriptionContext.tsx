@@ -26,6 +26,9 @@ interface UserSubscriptionRow {
   paddle_price_id: string | null;
   trial_ends_at: string | null;
   current_period_end: string | null;
+  cancel_at_period_end?: boolean;
+  canceled_at?: string | null;
+  grace_period_ends_at?: string | null;
   ai_questions_used: number;
   ai_questions_reset_at: string;
 }
@@ -47,6 +50,11 @@ interface SubscriptionContextValue {
   billingCycle: BillingCycle | null;
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  gracePeriodEndsAt: string | null;
+  graceDaysLeft: number | null;
+  hasPaddleCustomer: boolean;
+  hasPaddleSubscription: boolean;
   limits: PlanLimits;
   usage: PlanUsage;
   lockedIds: OverQuotaLocks;
@@ -56,6 +64,9 @@ interface SubscriptionContextValue {
   isLoading: boolean;
   canCreate: (resource: PlanResource) => boolean;
   consumeAiQuestion: () => Promise<{ allowed: boolean; used: number; limit: number | null }>;
+  cancelSubscription: () => Promise<{ ok: boolean; error?: string }>;
+  resumeSubscription: () => Promise<{ ok: boolean; error?: string }>;
+  openBillingPortal: () => Promise<{ ok: boolean; error?: string }>;
   upgradeModalOpen: boolean;
   upgradeReason: string | null;
   openUpgradeModal: (reason?: string) => void;
@@ -131,7 +142,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     void refreshSubscription();
-  }, [refreshSubscription]);
+    if (user?.id && isSupabaseConfigured && supabase) {
+      void supabase.rpc('touch_user_activity');
+    }
+  }, [refreshSubscription, user?.id]);
 
   useEffect(() => {
     setOnPaddleCheckoutCompleted(() => {
@@ -147,7 +161,17 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   const rawTier: PlanTier = row?.plan_tier ?? 'free';
   const status: SubscriptionStatus = row?.status ?? 'active';
-  const isEntitled = status === 'active' || status === 'trialing';
+  const cancelAtPeriodEnd = Boolean(row?.cancel_at_period_end);
+  const gracePeriodEndsAt = row?.grace_period_ends_at ?? null;
+  const graceDaysLeft = useMemo(() => {
+    if (status !== 'past_due' || !gracePeriodEndsAt) return null;
+    const ms = Date.parse(gracePeriodEndsAt) - Date.now();
+    if (!Number.isFinite(ms) || ms <= 0) return 0;
+    return Math.max(1, Math.ceil(ms / 86400000));
+  }, [status, gracePeriodEndsAt]);
+
+  const graceActive = status === 'past_due' && graceDaysLeft !== null && graceDaysLeft > 0;
+  const isEntitled = status === 'active' || status === 'trialing' || graceActive;
   const tier: PlanTier = isEntitled ? rawTier : 'free';
   const limits = useMemo(() => getPlanLimits(tier), [tier]);
   const canExport = tier !== 'free';
@@ -291,6 +315,45 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     setUpgradeReason(null);
   }, []);
 
+  const invokeManageSubscription = useCallback(
+    async (action: 'cancel' | 'resume' | 'portal'): Promise<{ ok: boolean; url?: string; error?: string }> => {
+      if (!isSupabaseConfigured || !supabase || !user?.id) {
+        return { ok: false, error: 'Cloud billing is not configured.' };
+      }
+      const { data, error } = await supabase.functions.invoke('manage-subscription', {
+        body: { action },
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      const res = (data ?? {}) as { ok?: boolean; url?: string; error?: string };
+      if (res.error) {
+        return { ok: false, error: res.error };
+      }
+      await refreshSubscription();
+      return { ok: true, url: res.url };
+    },
+    [user?.id, refreshSubscription]
+  );
+
+  const cancelSubscription = useCallback(async () => {
+    const res = await invokeManageSubscription('cancel');
+    return { ok: res.ok, error: res.error };
+  }, [invokeManageSubscription]);
+
+  const resumeSubscription = useCallback(async () => {
+    const res = await invokeManageSubscription('resume');
+    return { ok: res.ok, error: res.error };
+  }, [invokeManageSubscription]);
+
+  const openBillingPortal = useCallback(async () => {
+    const res = await invokeManageSubscription('portal');
+    if (res.ok && res.url && typeof window !== 'undefined') {
+      window.open(res.url, '_blank', 'noopener,noreferrer');
+    }
+    return { ok: res.ok, error: res.error };
+  }, [invokeManageSubscription]);
+
   return (
     <SubscriptionContext.Provider
       value={{
@@ -300,6 +363,11 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         billingCycle: row?.billing_cycle ?? null,
         trialEndsAt: row?.trial_ends_at ?? null,
         currentPeriodEnd: row?.current_period_end ?? null,
+        cancelAtPeriodEnd,
+        gracePeriodEndsAt,
+        graceDaysLeft,
+        hasPaddleCustomer: Boolean(row?.paddle_customer_id),
+        hasPaddleSubscription: Boolean(row?.paddle_subscription_id),
         limits,
         usage,
         lockedIds,
@@ -309,6 +377,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         isLoading,
         canCreate,
         consumeAiQuestion,
+        cancelSubscription,
+        resumeSubscription,
+        openBillingPortal,
         upgradeModalOpen,
         upgradeReason,
         openUpgradeModal,

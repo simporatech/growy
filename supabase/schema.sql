@@ -209,3 +209,37 @@ $$;
 revoke all on function public.increment_ai_usage() from public;
 grant execute on function public.increment_ai_usage() to authenticated;
 
+-- Subscription Lifecycle, Grace Period & Retention Columns
+alter table public.user_subscriptions
+  add column if not exists cancel_at_period_end boolean not null default false,
+  add column if not exists canceled_at timestamptz,
+  add column if not exists grace_period_ends_at timestamptz,
+  add column if not exists last_renewal_reminder_for timestamptz,
+  add column if not exists last_active_at timestamptz not null default now(),
+  add column if not exists inactivity_warning_sent_at timestamptz;
+
+-- Secure RPC to record user activity on login/sync and clear inactivity warnings
+create or replace function public.touch_user_activity()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    return;
+  end if;
+
+  insert into public.user_subscriptions (user_id, last_active_at, inactivity_warning_sent_at)
+  values (v_uid, now(), null)
+  on conflict (user_id) do update
+  set last_active_at = now(),
+      inactivity_warning_sent_at = null;
+end;
+$$;
+
+revoke all on function public.touch_user_activity() from public;
+grant execute on function public.touch_user_activity() to authenticated;
+

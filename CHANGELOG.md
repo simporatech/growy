@@ -3,6 +3,11 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-11-30
+- **Subscription Lifecycle, Billing Portal, Resend Emails, 7-Day Grace Period & 90-Day Retention:**
+  - Extended `public.user_subscriptions` in `supabase/schema.sql` with `cancel_at_period_end`, `canceled_at`, `grace_period_ends_at`, `last_renewal_reminder_for`, `last_active_at`, `inactivity_warning_sent_at`, and `public.touch_user_activity()` RPC.
+  - Built `supabase/functions/_shared/mailer.ts` (Resend API `noreply@simpora.dev`, 6 dark/mint HTML email templates), `supabase/functions/manage-subscription/index.ts` (`cancel`, `resume`, `portal`), and `supabase/functions/subscription-cron/index.ts` (3-day renewal reminders, expired 7-day grace downgrades, 75-day inactivity warnings, and 90-day auto-deletions).
+  - Updated `supabase/functions/paddle-webhook/index.ts` to sync `scheduled_change`, set 7-day `grace_period_ends_at` on `past_due`, and trigger confirmation/grace/cancellation emails.
+  - Updated `SubscriptionContext.tsx`, `SettingsView.tsx`, `UpgradeModal.tsx`, and `AppShell.tsx` with **Manage Payment & Invoices**, **Cancel Subscription** confirmation modal (with access-end date + Free downgrade preview), **Cancels on [Date]** banner + **Resume Subscription**, and the **7-Day Grace Period** top warning banner.
 - **High-Visibility Subscription Presence & Safe Downgrade Over-Quota Locking:**
   - **Plan Pill (`AppShell.tsx`):** Added clickable current plan pill (`Free`, `Plus`, `Pro`, or `Pro Trial · Xd left`) to desktop sidebar (expanded & collapsed), mobile top header, and mobile More bottom sheet.
   - **Proactive Usage Meters & Export Gating (`QuotaBanner.tsx`, `AccountsView`, `TransactionsView`, `BudgetsView`, `SubscriptionsView`, `LoansView`, `GrowyIntelligenceView`):** Added header `UsagePill` counters, 80%+ monthly transaction warning banner, `X / Y AI questions left` header pill, and contextual `UpgradeModal` triggers on Free export attempts.

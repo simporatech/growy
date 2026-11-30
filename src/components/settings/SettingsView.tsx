@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getPlanLimits } from '../../config/plans';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -71,7 +72,21 @@ export function SettingsView() {
   const { currency, setCurrency, getRateFor, lastUpdated, isRefreshing, rateError, refreshRates } =
     useCurrency();
   const { locale, setLocale, t } = useLanguage();
-  const { tier, status, trialEndsAt, limits, usage, openUpgradeModal } = useSubscription();
+  const {
+    tier,
+    status,
+    trialEndsAt,
+    currentPeriodEnd,
+    cancelAtPeriodEnd,
+    hasPaddleCustomer,
+    hasPaddleSubscription,
+    limits,
+    usage,
+    openUpgradeModal,
+    cancelSubscription,
+    resumeSubscription,
+    openBillingPortal,
+  } = useSubscription();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
@@ -81,6 +96,9 @@ export function SettingsView() {
   const [isImporting, setIsImporting] = useState(false);
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearConfirmText, setClearConfirmText] = useState('');
+  const [cancelSubModalOpen, setCancelSubModalOpen] = useState(false);
+  const [subActionBusy, setSubActionBusy] = useState(false);
+  const [subActionError, setSubActionError] = useState<string | null>(null);
   const [deviceSessions, setDeviceSessions] = useState<UserDeviceSession[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [revokingDeviceId, setRevokingDeviceId] = useState<string | null>(null);
@@ -568,20 +586,93 @@ export function SettingsView() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => openUpgradeModal()}
-              style={tier === 'pro' ? undefined : { color: 'var(--accent-foreground)' }}
-              className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98] transition-all ${
-                tier === 'pro'
-                  ? 'border border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                  : 'bg-dynamic-accent hover:opacity-90'
-              }`}
-            >
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span>{tier === 'pro' ? t('billing.managePlan') : t('billing.upgradeCta')}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {tier !== 'free' && hasPaddleCustomer && (
+                <button
+                  type="button"
+                  disabled={subActionBusy}
+                  onClick={async () => {
+                    setSubActionError(null);
+                    setSubActionBusy(true);
+                    const res = await openBillingPortal();
+                    setSubActionBusy(false);
+                    if (!res.ok && res.error) setSubActionError(res.error);
+                  }}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/[0.12] active:scale-[0.98] transition-all disabled:opacity-40"
+                >
+                  <span>{t('billing.managePaymentInvoices')}</span>
+                </button>
+              )}
+
+              {tier !== 'free' && hasPaddleSubscription && !cancelAtPeriodEnd && (
+                <button
+                  type="button"
+                  disabled={subActionBusy}
+                  onClick={() => {
+                    setSubActionError(null);
+                    setCancelSubModalOpen(true);
+                  }}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-coral/30 bg-coral/10 px-4 text-sm font-medium text-coral hover:bg-coral/15 active:scale-[0.98] transition-all disabled:opacity-40"
+                >
+                  <span>{t('billing.cancelSubscription')}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => openUpgradeModal()}
+                style={tier === 'pro' ? undefined : { color: 'var(--accent-foreground)' }}
+                className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98] transition-all ${
+                  tier === 'pro'
+                    ? 'border border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                    : 'bg-dynamic-accent hover:opacity-90'
+                }`}
+              >
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>{tier === 'pro' ? t('billing.managePlan') : t('billing.upgradeCta')}</span>
+              </button>
+            </div>
           </div>
+
+          {cancelAtPeriodEnd && (
+            <div className="rounded-2xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-sm text-amber-100">
+                <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+                <span>
+                  {t('billing.cancelsOnBanner')
+                    .replace(
+                      '{date}',
+                      new Date(currentPeriodEnd || trialEndsAt || Date.now()).toLocaleDateString(
+                        locale === 'es' ? 'es-ES' : 'en-US',
+                        { year: 'numeric', month: 'short', day: 'numeric' }
+                      )
+                    )
+                    .replace('{plan}', t(`billing.plan.${tier}` as const))}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={subActionBusy}
+                onClick={async () => {
+                  setSubActionError(null);
+                  setSubActionBusy(true);
+                  const res = await resumeSubscription();
+                  setSubActionBusy(false);
+                  if (!res.ok && res.error) setSubActionError(res.error);
+                }}
+                style={{ color: 'var(--accent-foreground)' }}
+                className="bg-dynamic-accent h-10 shrink-0 rounded-xl px-4 text-xs font-semibold hover:opacity-90 active:scale-95 transition-all disabled:opacity-40"
+              >
+                {t('billing.resumeSubscription')}
+              </button>
+            </div>
+          )}
+
+          {subActionError && (
+            <div className="rounded-2xl border border-coral/30 bg-coral/10 px-4 py-2.5 text-xs text-coral">
+              {subActionError}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {[
@@ -1029,6 +1120,122 @@ export function SettingsView() {
                   className="h-11 rounded-xl bg-coral px-4 text-sm font-semibold text-[#1A1A1C] transition-all hover:bg-coral/90 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none"
                 >
                   {t('settings.confirmClear')}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Cancel Subscription Confirmation Modal */}
+      <AnimatePresence>
+        {cancelSubModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => !subActionBusy && setCancelSubModalOpen(false)}
+            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-md"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cancel-sub-title"
+              initial={{ opacity: 0, scale: 0.96, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 24 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-6 pt-3 sm:p-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-7 space-y-5"
+            >
+              <div className="sm:hidden mx-auto h-1.5 w-10 rounded-full bg-white/20" />
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-400/10">
+                  <AlertTriangle className="h-5 w-5 text-amber-300" />
+                </div>
+                <div>
+                  <h3 id="cancel-sub-title" className="font-display text-lg font-semibold text-white">
+                    {t('billing.cancelModalTitle').replace(
+                      '{plan}',
+                      t(`billing.plan.${tier}` as const)
+                    )}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#B8B8BE]">
+                    {t('billing.cancelModalKeepUntil')
+                      .replace('{plan}', t(`billing.plan.${tier}` as const))
+                      .replace(
+                        '{date}',
+                        new Date(currentPeriodEnd || trialEndsAt || Date.now()).toLocaleDateString(
+                          locale === 'es' ? 'es-ES' : 'en-US',
+                          { year: 'numeric', month: 'long', day: 'numeric' }
+                        )
+                      )}
+                  </p>
+                </div>
+              </div>
+
+              {(() => {
+                const freeLimits = getPlanLimits('free');
+                const impact = [
+                  { label: t('nav.accounts'), current: usage.accounts, max: freeLimits.maxAccounts },
+                  {
+                    label: t('budgets.expenseTab'),
+                    current: usage.budgets,
+                    max: freeLimits.maxBudgets,
+                  },
+                  { label: t('budgets.incomeTab'), current: usage.goals, max: freeLimits.maxGoals },
+                  {
+                    label: t('nav.subscriptions'),
+                    current: usage.recurring,
+                    max: freeLimits.maxRecurring,
+                  },
+                  { label: t('nav.loans'), current: usage.loans, max: freeLimits.maxLoans },
+                ].filter((row) => Number.isFinite(row.max) && row.current > row.max);
+
+                if (impact.length === 0) return null;
+                return (
+                  <div className="space-y-2">
+                    {impact.map((row) => (
+                      <div
+                        key={row.label}
+                        className="rounded-2xl border border-white/[0.08] bg-black/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs tabular-nums"
+                      >
+                        <span className="font-medium text-white/90">{row.label}</span>
+                        <span className="text-amber-200 font-semibold">
+                          {t('billing.downgradeRowSummary')
+                            .replace('{current}', String(row.current))
+                            .replace('{active}', String(row.max))
+                            .replace('{locked}', String(row.current - row.max))}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={subActionBusy}
+                  onClick={() => setCancelSubModalOpen(false)}
+                  className="h-11 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-all"
+                >
+                  {t('billing.keepCurrentPlan')}
+                </button>
+                <button
+                  type="button"
+                  disabled={subActionBusy}
+                  onClick={async () => {
+                    setSubActionBusy(true);
+                    const res = await cancelSubscription();
+                    setSubActionBusy(false);
+                    setCancelSubModalOpen(false);
+                    if (!res.ok && res.error) setSubActionError(res.error);
+                  }}
+                  className="h-11 rounded-xl border border-coral/35 bg-coral/15 px-4 text-sm font-semibold text-coral hover:bg-coral/25 active:scale-[0.98] transition-all disabled:opacity-40"
+                >
+                  {t('billing.cancelModalConfirm')}
                 </button>
               </div>
             </motion.div>

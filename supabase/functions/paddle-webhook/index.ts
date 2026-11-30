@@ -1,4 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  sendCancellationScheduledEmail,
+  sendPaymentFailedGraceEmail,
+  sendSubscriptionConfirmedEmail,
+} from '../_shared/mailer.ts';
 
 const PADDLE_WEBHOOK_SECRET = Deno.env.get('PADDLE_WEBHOOK_SECRET') ?? '';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -95,28 +100,73 @@ Deno.serve(async (req) => {
 
   const mapped = resolveTierFromPrice(priceId);
   const isCanceled = eventType === 'subscription.canceled' || rawStatus === 'canceled';
+  const isPastDue = eventType === 'subscription.past_due' || rawStatus === 'past_due';
+  const isConfirmedEvent = ['subscription.created', 'subscription.activated', 'subscription.trialing'].includes(
+    eventType
+  );
   const planTier = isCanceled ? 'free' : (mapped?.tier ?? 'pro');
   const billingCycle = isCanceled ? null : (mapped?.cycle ?? 'monthly');
+  const cancelAtPeriodEnd = isCanceled ? false : data.scheduled_change?.action === 'cancel';
+  const gracePeriodEndsAt = isPastDue
+    ? new Date(Date.now() + 7 * 86400000).toISOString()
+    : isConfirmedEvent || isCanceled
+      ? null
+      : undefined;
 
-  const { error } = await supabase.from('user_subscriptions').upsert(
-    {
-      user_id: userId,
-      plan_tier: planTier,
-      billing_cycle: billingCycle,
-      status: rawStatus,
-      paddle_customer_id: customerId,
-      paddle_subscription_id: subscriptionId,
-      paddle_price_id: priceId || null,
-      trial_ends_at: data.current_billing_period?.ends_at ?? null,
-      current_period_end: data.current_billing_period?.ends_at ?? null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' }
-  );
+  const upsertPayload: Record<string, unknown> = {
+    user_id: userId,
+    plan_tier: planTier,
+    billing_cycle: billingCycle,
+    status: rawStatus,
+    paddle_customer_id: customerId,
+    paddle_subscription_id: subscriptionId,
+    paddle_price_id: priceId || null,
+    trial_ends_at: data.current_billing_period?.ends_at ?? null,
+    current_period_end: data.current_billing_period?.ends_at ?? null,
+    cancel_at_period_end: cancelAtPeriodEnd,
+    canceled_at: isCanceled || cancelAtPeriodEnd ? new Date().toISOString() : null,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (gracePeriodEndsAt !== undefined) {
+    upsertPayload.grace_period_ends_at = gracePeriodEndsAt;
+  }
+
+  const { error } = await supabase.from('user_subscriptions').upsert(upsertPayload, {
+    onConflict: 'user_id',
+  });
 
   if (error) {
     console.error('Supabase upsert error:', error);
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+  }
+
+  const { data: userRes } = await supabase.auth.admin.getUserById(userId);
+  const userEmail = userRes?.user?.email;
+  const planName = planTier === 'pro' ? 'Growy Pro' : planTier === 'plus' ? 'Growy Plus' : 'Growy Free';
+
+  if (userEmail) {
+    if (isConfirmedEvent) {
+      await sendSubscriptionConfirmedEmail({
+        to: userEmail,
+        planName,
+        billingCycle: billingCycle ?? 'monthly',
+        isTrial: rawStatus === 'trialing',
+        nextBillingDate: data.current_billing_period?.ends_at ?? null,
+      });
+    } else if (isPastDue && gracePeriodEndsAt) {
+      await sendPaymentFailedGraceEmail({
+        to: userEmail,
+        planName,
+        graceEndsAt: gracePeriodEndsAt,
+      });
+    } else if (isCanceled) {
+      await sendCancellationScheduledEmail({
+        to: userEmail,
+        planName,
+        accessEndsAt: data.current_billing_period?.ends_at ?? new Date().toISOString(),
+      });
+    }
   }
 
   return new Response(JSON.stringify({ ok: true, userId, planTier, status: rawStatus }), {
