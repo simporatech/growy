@@ -698,6 +698,23 @@ export const en = {
   'sync.syncing': 'Syncing...',
   'sync.offline': 'Offline · Local',
   'sync.localOnly': 'Local Only',
+
+  // Active Devices & Session Management
+  'devices.title': 'Active Devices',
+  'devices.subtitle': 'Up to 5 signed-in devices are allowed at once. Sign out any device remotely.',
+  'devices.thisDevice': 'This device',
+  'devices.activeNow': 'Active now',
+  'devices.minutesAgo': '{n}m ago',
+  'devices.hoursAgo': '{n}h ago',
+  'devices.daysAgo': '{n}d ago',
+  'devices.signOutDevice': 'Sign out',
+  'devices.signingOut': 'Signing out...',
+  'devices.signOutAllOthers': 'Sign out all other devices',
+  'devices.loading': 'Loading active devices...',
+  'devices.empty': 'No active cloud sessions found.',
+  'devices.limitTitle': 'Device Limit Reached',
+  'devices.limitSubtitle': 'You are already signed in on 5 devices. Sign out one device below to continue on this one.',
+  'devices.remoteSignedOutNotice': 'This session was signed out from another device.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -31,7 +31,7 @@ const KNOWN_ERROR_KEYS = new Set<string>([
 ]);
 
 export function AuthScreen() {
-  const { signIn, createAccount } = useAuth();
+  const { signIn, createAccount, remoteRevokedNotice, clearRemoteRevokedNotice } = useAuth();
   const { locale, setLocale, t } = useLanguage();
   const [mode, setMode] = useState<AuthMode>('signin');
 
@@ -57,6 +57,7 @@ export function AuthScreen() {
     setMode(nextMode);
     setError(null);
     setNotice(null);
+    clearRemoteRevokedNotice();
   };
 
   const validateForm = (): string | null => {
@@ -260,9 +261,9 @@ export function AuthScreen() {
                 })}
               </motion.div>
 
-              {/* Error / Confirmation Banner */}
+              {/* Error / Confirmation / Remote Sign-Out Banner */}
               <AnimatePresence initial={false}>
-                {(error || notice) && (
+                {(error || notice || remoteRevokedNotice) && (
                   <motion.div
                     layout
                     initial={{ opacity: 0, y: -6, height: 0 }}
@@ -285,7 +286,7 @@ export function AuthScreen() {
                         className="mb-5 flex items-start gap-2.5 rounded-2xl border border-coral/30 bg-coral/10 px-3.5 py-3 text-xs leading-relaxed text-coral"
                       >
                         <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                        <span>{error}</span>
+                        <span>{error || t('devices.remoteSignedOutNotice')}</span>
                       </div>
                     )}
                   </motion.div>

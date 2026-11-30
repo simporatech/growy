@@ -72,3 +72,48 @@ $$;
 revoke all on function public.delete_own_user() from public;
 grant execute on function public.delete_own_user() to authenticated;
 
+-- Active Devices & Session Management (Max 5 devices per user)
+create table if not exists public.user_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  device_id text not null,
+  device_name text not null,
+  device_type text not null default 'desktop',
+  browser text not null,
+  os text not null,
+  last_active_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (user_id, device_id)
+);
+
+alter table public.user_sessions enable row level security;
+
+drop policy if exists "Users can view their own sessions" on public.user_sessions;
+create policy "Users can view their own sessions"
+  on public.user_sessions
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert their own sessions" on public.user_sessions;
+create policy "Users can insert their own sessions"
+  on public.user_sessions
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update their own sessions" on public.user_sessions;
+create policy "Users can update their own sessions"
+  on public.user_sessions
+  for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own sessions" on public.user_sessions;
+create policy "Users can delete their own sessions"
+  on public.user_sessions
+  for delete
+  to authenticated
+  using (auth.uid() = user_id);
+

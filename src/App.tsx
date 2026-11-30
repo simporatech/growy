@@ -4,6 +4,7 @@ import { CurrencyProvider } from './context/CurrencyContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { AuthScreen } from './components/auth/AuthScreen';
+import { DeviceLimitModal } from './components/auth/DeviceLimitModal';
 import { AppShell } from './components/layout/AppShell';
 
 interface ErrorBoundaryState {
@@ -63,7 +64,12 @@ function AppContent() {
     );
   }
 
-  return user ? <AppShell /> : <AuthScreen />;
+  return (
+    <>
+      {user ? <AppShell /> : <AuthScreen />}
+      <DeviceLimitModal />
+    </>
+  );
 }
 
 export function App() {

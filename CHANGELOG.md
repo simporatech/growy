@@ -3,6 +3,11 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-11-30
+- **Active Devices & Session Management (Max 5 Devices + Remote Sign-Out):**
+  - Added idempotent `public.user_sessions` table and strict per-user RLS policies to `supabase/schema.sql`.
+  - Built `src/utils/deviceSession.ts` for persistent `growy_device_id` fingerprinting, user-agent OS/browser/device-type detection, `5`-device limit checks, remote revocation verification, and `signOut({ scope: 'others' })`.
+  - Integrated device registration, 5-device enforcement (`DeviceLimitModal.tsx`), and remote revocation detection (`visibilitychange` + cloud sync) into `AuthContext.tsx`, `App.tsx`, and `AuthScreen.tsx`.
+  - Added the **Active Devices (`X / 5`)** management card inside `SettingsView.tsx` with `This device` badges, per-device remote sign-out, and `Sign out all other devices`, plus full EN/ES translations.
 - **Real Supabase Account Deletion (`supabase/schema.sql`, `AuthContext.tsx`):**
   - Added idempotent `public.delete_own_user()` `SECURITY DEFINER` RPC function to `supabase/schema.sql` (`revoke all ... from public; grant execute ... to authenticated`) to delete both `public.user_vaults` and `auth.users` for `auth.uid()`.
   - Updated `deleteAccount` in `AuthContext.tsx` to invoke `await supabase.rpc('delete_own_user')`, clear per-user `localStorage` records, and call `await supabase.auth.signOut()` so deleted emails can be freshly re-registered.

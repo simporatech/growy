@@ -8,9 +8,13 @@ import {
   ChevronRight,
   Download,
   Globe,
+  LogOut,
+  Monitor,
   Palette,
   RefreshCw,
   RotateCcw,
+  Smartphone,
+  Tablet,
   Trash2,
   Upload,
   User,
@@ -20,6 +24,9 @@ import { useAuth } from '../../context/AuthContext';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { MAX_ACTIVE_DEVICES, UserDeviceSession } from '../../utils/deviceSession';
+import { formatRelativeActive } from '../auth/DeviceLimitModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { GlassColorPicker } from './GlassColorPicker';
 
@@ -46,7 +53,17 @@ function formatRateValue(rate: number, code: string): string {
 }
 
 export function SettingsView() {
-  const { user, deleteAccount, exportUserBackup, importUserBackup, resetFinancialData } = useAuth();
+  const {
+    user,
+    deleteAccount,
+    exportUserBackup,
+    importUserBackup,
+    resetFinancialData,
+    activeDeviceId,
+    refreshActiveDevices,
+    revokeDevice,
+    revokeOtherDevices,
+  } = useAuth();
   const { accentColor, setAccentColor, presets } = useTheme();
   const { currency, setCurrency, getRateFor, lastUpdated, isRefreshing, rateError, refreshRates } =
     useCurrency();
@@ -60,10 +77,30 @@ export function SettingsView() {
   const [isImporting, setIsImporting] = useState(false);
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [clearConfirmText, setClearConfirmText] = useState('');
+  const [deviceSessions, setDeviceSessions] = useState<UserDeviceSession[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [revokingDeviceId, setRevokingDeviceId] = useState<string | null>(null);
+  const [revokingOthers, setRevokingOthers] = useState(false);
   const [backupStatus, setBackupStatus] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user?.id) return;
+    let mounted = true;
+    setDevicesLoading(true);
+    void refreshActiveDevices()
+      .then((rows) => {
+        if (mounted) setDeviceSessions(rows);
+      })
+      .finally(() => {
+        if (mounted) setDevicesLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id, refreshActiveDevices]);
 
   useEffect(() => {
     if (!backupStatus) return;
@@ -488,6 +525,135 @@ export function SettingsView() {
             )}
           </AnimatePresence>
         </motion.section>
+
+        {/* Active Devices & Session Management Card */}
+        {isSupabaseConfigured && (
+          <motion.section
+            variants={CARD_VARIANTS}
+            className="glass-card relative z-10 p-6 sm:p-7 lg:col-span-2 space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border">
+                  <Smartphone className="text-dynamic-accent h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="font-display text-lg font-semibold text-white">
+                      {t('devices.title')}
+                    </h2>
+                    <span className="rounded-full border border-dynamic-accent bg-dynamic-accent-subtle px-2.5 py-0.5 text-xs font-semibold text-dynamic-accent tabular-nums">
+                      {deviceSessions.length} / {MAX_ACTIVE_DEVICES}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-[#B8B8BE] leading-relaxed">
+                    {t('devices.subtitle')}
+                  </p>
+                </div>
+              </div>
+
+              {deviceSessions.filter((s) => s.device_id !== activeDeviceId).length > 0 && (
+                <button
+                  type="button"
+                  disabled={revokingOthers || Boolean(revokingDeviceId)}
+                  onClick={async () => {
+                    setRevokingOthers(true);
+                    try {
+                      await revokeOtherDevices();
+                      const updated = await refreshActiveDevices();
+                      setDeviceSessions(updated);
+                    } finally {
+                      setRevokingOthers(false);
+                    }
+                  }}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-coral/30 bg-coral/10 px-4 text-sm font-medium text-coral hover:bg-coral/15 active:scale-[0.98] transition-all disabled:opacity-40"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>
+                    {revokingOthers ? t('devices.signingOut') : t('devices.signOutAllOthers')}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {devicesLoading && deviceSessions.length === 0 ? (
+              <div className="flex items-center gap-2.5 py-4 text-sm text-[#B8B8BE]">
+                <RefreshCw className="h-4 w-4 text-dynamic-accent animate-spin" />
+                <span>{t('devices.loading')}</span>
+              </div>
+            ) : deviceSessions.length === 0 ? (
+              <p className="text-sm text-[#B8B8BE] py-2">{t('devices.empty')}</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {deviceSessions.map((session) => {
+                  const isCurrent = session.device_id === activeDeviceId;
+                  const isBusy = revokingDeviceId === session.device_id;
+                  const Icon =
+                    session.device_type === 'mobile'
+                      ? Smartphone
+                      : session.device_type === 'tablet'
+                        ? Tablet
+                        : Monitor;
+
+                  return (
+                    <div
+                      key={session.device_id}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 ${
+                        isCurrent
+                          ? 'border-dynamic-accent bg-dynamic-accent-subtle'
+                          : 'border-white/[0.08] bg-black/25'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
+                          <Icon className="h-5 w-5 text-dynamic-accent" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-semibold text-white">
+                              {session.os} · {session.browser}
+                            </p>
+                            {isCurrent && (
+                              <span className="rounded-full border border-dynamic-accent bg-dynamic-accent-soft px-2 py-0.5 text-[11px] font-semibold text-dynamic-accent">
+                                {t('devices.thisDevice')}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-[#B8B8BE]">
+                            {isCurrent
+                              ? t('devices.activeNow')
+                              : formatRelativeActive(session.last_active_at, t)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {!isCurrent && (
+                        <button
+                          type="button"
+                          disabled={Boolean(revokingDeviceId) || revokingOthers}
+                          onClick={async () => {
+                            setRevokingDeviceId(session.device_id);
+                            try {
+                              await revokeDevice(session.device_id);
+                              setDeviceSessions((prev) =>
+                                prev.filter((item) => item.device_id !== session.device_id)
+                              );
+                            } finally {
+                              setRevokingDeviceId(null);
+                            }
+                          }}
+                          className="h-10 shrink-0 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-[#E5E5EA] hover:border-coral/35 hover:bg-coral/15 hover:text-coral active:scale-95 transition-all disabled:opacity-40"
+                        >
+                          {isBusy ? t('devices.signingOut') : t('devices.signOutDevice')}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </motion.section>
+        )}
 
         {/* Danger Zone Card */}
         <motion.section

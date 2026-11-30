@@ -1,0 +1,148 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { LogOut, Monitor, ShieldAlert, Smartphone, Tablet } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { MAX_ACTIVE_DEVICES, UserDeviceSession } from '../../utils/deviceSession';
+
+function DeviceTypeIcon({ type }: { type: UserDeviceSession['device_type'] }) {
+  if (type === 'mobile') return <Smartphone className="h-5 w-5 text-dynamic-accent" />;
+  if (type === 'tablet') return <Tablet className="h-5 w-5 text-dynamic-accent" />;
+  return <Monitor className="h-5 w-5 text-dynamic-accent" />;
+}
+
+export function formatRelativeActive(
+  iso: string,
+  t: (key: 'devices.activeNow' | 'devices.minutesAgo' | 'devices.hoursAgo' | 'devices.daysAgo') => string
+): string {
+  const diffMs = Math.max(0, Date.now() - (Date.parse(iso) || Date.now()));
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 2) return t('devices.activeNow');
+  if (mins < 60) return t('devices.minutesAgo').replace('{n}', String(mins));
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return t('devices.hoursAgo').replace('{n}', String(hours));
+  const days = Math.floor(hours / 24);
+  return t('devices.daysAgo').replace('{n}', String(days));
+}
+
+export function DeviceLimitModal() {
+  const { deviceLimitState, revokeBlockedDeviceAndContinue, cancelDeviceLimit } = useAuth();
+  const { t } = useLanguage();
+  const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
+  const [canceling, setCanceling] = useState(false);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {deviceLimitState && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="device-limit-title"
+            initial={{ opacity: 0, scale: 0.96, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 24 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+            className="glass-card w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.8)]"
+          >
+            <div className="shrink-0 px-6 pt-3 sm:pt-5 pb-4 border-b border-white/[0.08] space-y-3">
+              <div className="sm:hidden mx-auto h-1.5 w-10 rounded-full bg-white/20" />
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-coral/30 bg-coral/10">
+                  <ShieldAlert className="h-5 w-5 text-coral" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      id="device-limit-title"
+                      className="font-display text-lg font-semibold text-white"
+                    >
+                      {t('devices.limitTitle')}
+                    </h2>
+                    <span className="rounded-full border border-coral/35 bg-coral/15 px-2.5 py-0.5 text-xs font-semibold text-coral tabular-nums">
+                      {deviceLimitState.sessions.length} / {MAX_ACTIVE_DEVICES}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-[#B8B8BE] leading-relaxed">
+                    {t('devices.limitSubtitle')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-4 space-y-2.5">
+              {deviceLimitState.sessions.map((session) => {
+                const isBusy = busyDeviceId === session.device_id;
+                return (
+                  <div
+                    key={session.device_id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-black/25 px-4 py-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
+                        <DeviceTypeIcon type={session.device_type} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">
+                          {session.os} · {session.browser}
+                        </p>
+                        <p className="truncate text-xs text-[#B8B8BE]">
+                          {formatRelativeActive(session.last_active_at, t)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(busyDeviceId) || canceling}
+                      onClick={async () => {
+                        setBusyDeviceId(session.device_id);
+                        try {
+                          await revokeBlockedDeviceAndContinue(session.device_id);
+                        } finally {
+                          setBusyDeviceId(null);
+                        }
+                      }}
+                      className="h-10 shrink-0 rounded-xl border border-coral/30 bg-coral/10 px-3 text-xs font-semibold text-coral hover:bg-coral/20 active:scale-95 transition-all disabled:opacity-40"
+                    >
+                      {isBusy ? t('devices.signingOut') : t('devices.signOutDevice')}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="shrink-0 px-6 py-4 border-t border-white/[0.08] flex justify-end">
+              <button
+                type="button"
+                disabled={Boolean(busyDeviceId) || canceling}
+                onClick={async () => {
+                  setCanceling(true);
+                  try {
+                    await cancelDeviceLimit();
+                  } finally {
+                    setCanceling(false);
+                  }
+                }}
+                className="h-11 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-[#E5E5EA] hover:bg-white/[0.08] active:scale-[0.98] transition-all disabled:opacity-40"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>{t('nav.signOut')}</span>
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}

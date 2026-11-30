@@ -7,6 +7,15 @@ import {
   reconcileCloudAndLocal,
 } from '../utils/cloudSync';
 import {
+  UserDeviceSession,
+  fetchUserSessions,
+  getOrCreateDeviceId,
+  registerOrTouchDeviceSession,
+  revokeDeviceSession,
+  revokeOtherDeviceSessions,
+  verifyCurrentDeviceSession,
+} from '../utils/deviceSession';
+import {
   Account,
   AccountsSortOption,
   BudgetCategory,
@@ -114,6 +123,19 @@ interface AuthContextValue {
   resetFinancialData: () => void;
   signOut: () => void;
   deleteAccount: () => Promise<void>;
+  activeDeviceId: string;
+  deviceLimitState: {
+    userId: string;
+    profile: UserProfile;
+    sessions: UserDeviceSession[];
+  } | null;
+  remoteRevokedNotice: boolean;
+  clearRemoteRevokedNotice: () => void;
+  revokeBlockedDeviceAndContinue: (deviceId: string) => Promise<void>;
+  cancelDeviceLimit: () => Promise<void>;
+  refreshActiveDevices: () => Promise<UserDeviceSession[]>;
+  revokeDevice: (deviceId: string) => Promise<void>;
+  revokeOtherDevices: () => Promise<void>;
 }
 
 const EMAIL_INDEX_KEY = 'growy_email_index_v1';
@@ -231,13 +253,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(
     isSupabaseConfigured ? (typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced') : 'local_only'
   );
+  const [deviceLimitState, setDeviceLimitState] = useState<{
+    userId: string;
+    profile: UserProfile;
+    sessions: UserDeviceSession[];
+  } | null>(null);
+  const [remoteRevokedNotice, setRemoteRevokedNotice] = useState(false);
 
+  const activeDeviceId = getOrCreateDeviceId();
   const latestUserRef = useRef<UserProfile | null>(null);
   const skipNextPushRef = useRef(false);
   const dirtyRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
+  const deviceCheckInFlightRef = useRef(false);
 
   latestUserRef.current = user;
+
+  const handleRemoteRevocation = useCallback(async () => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    dirtyRef.current = false;
+    localStorage.removeItem(SESSION_KEY);
+    setUser(null);
+    setDeviceLimitState(null);
+    setRemoteRevokedNotice(true);
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut({ scope: 'local' });
+    }
+  }, []);
+
+  const enforceRemoteSessionValidity = useCallback(
+    async (userId: string): Promise<boolean> => {
+      if (!isSupabaseConfigured || !supabase) return true;
+      const valid = await verifyCurrentDeviceSession(userId);
+      if (!valid) {
+        await handleRemoteRevocation();
+        return false;
+      }
+      return true;
+    },
+    [handleRemoteRevocation]
+  );
 
   const flushCloudSync = useCallback(async (profileOverride?: UserProfile | null) => {
     const target = profileOverride ?? latestUserRef.current;
@@ -248,18 +306,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setSyncStatus('syncing');
     try {
+      const valid = await enforceRemoteSessionValidity(target.id);
+      if (!valid) return;
       await pushCloudVault(target);
       dirtyRef.current = false;
       setSyncStatus('synced');
     } catch {
       setSyncStatus('offline');
     }
-  }, []);
+  }, [enforceRemoteSessionValidity]);
 
   const runCloudReconcile = useCallback(async (localProfile: UserProfile) => {
     if (!isSupabaseConfigured || !supabase) return;
     setSyncStatus('syncing');
     try {
+      const valid = await enforceRemoteSessionValidity(localProfile.id);
+      if (!valid) return;
       const res = await reconcileCloudAndLocal(localProfile);
       if (res.action === 'hydrated_from_cloud' && res.payload) {
         const mergedRecord: StoredUserRecord = {
@@ -369,14 +431,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (!isSupabaseConfigured || !supabase) return;
 
+    const completeAuthenticatedEntry = async (profile: UserProfile) => {
+      if (deviceCheckInFlightRef.current) return;
+      deviceCheckInFlightRef.current = true;
+      try {
+        const reg = await registerOrTouchDeviceSession(profile.id);
+        if (!active) return;
+        if (!reg.allowed) {
+          localStorage.removeItem(SESSION_KEY);
+          setUser(null);
+          setDeviceLimitState({
+            userId: profile.id,
+            profile,
+            sessions: reg.sessions,
+          });
+          return;
+        }
+        setDeviceLimitState(null);
+        setRemoteRevokedNotice(false);
+        localStorage.setItem(SESSION_KEY, profile.id);
+        skipNextPushRef.current = true;
+        setUser(profile);
+        void runCloudReconcile(profile);
+      } finally {
+        deviceCheckInFlightRef.current = false;
+      }
+    };
+
     supabase.auth.getSession().then(({ data }) => {
       if (!active || !data.session?.user) return;
       const rec = ensureLocalRecordForCloudUser(data.session.user);
-      localStorage.setItem(SESSION_KEY, rec.id);
       const profile = toPublicProfile(rec);
-      skipNextPushRef.current = true;
-      setUser(profile);
-      void runCloudReconcile(profile);
+      void completeAuthenticatedEntry(profile);
     });
 
     const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -384,13 +470,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === 'SIGNED_OUT') {
         localStorage.removeItem(SESSION_KEY);
         setUser(null);
+        setDeviceLimitState(null);
       } else if (session?.user && event === 'SIGNED_IN') {
         const rec = ensureLocalRecordForCloudUser(session.user);
-        localStorage.setItem(SESSION_KEY, rec.id);
         const profile = toPublicProfile(rec);
-        skipNextPushRef.current = true;
-        setUser(profile);
-        void runCloudReconcile(profile);
+        void completeAuthenticatedEntry(profile);
       }
     });
 
@@ -431,6 +515,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden' && dirtyRef.current) {
         void flushCloudSync();
+      } else if (document.visibilityState === 'visible' && latestUserRef.current) {
+        void enforceRemoteSessionValidity(latestUserRef.current.id);
       }
     };
     const handleBeforeUnload = () => {
@@ -457,7 +543,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [flushCloudSync, runCloudReconcile]);
+  }, [flushCloudSync, runCloudReconcile, enforceRemoteSessionValidity]);
 
   const mapSupabaseAuthError = (error: { message?: string; code?: string }): Error => {
     const msg = (error.message ?? '').toLowerCase();
@@ -499,8 +585,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           throw error ? mapSupabaseAuthError(error) : new Error('auth.errorInvalidCredentials');
         }
         const rec = ensureLocalRecordForCloudUser(data.user);
-        localStorage.setItem(SESSION_KEY, rec.id);
         const profile = toPublicProfile(rec);
+        const reg = await registerOrTouchDeviceSession(profile.id);
+        if (!reg.allowed) {
+          localStorage.removeItem(SESSION_KEY);
+          setUser(null);
+          setDeviceLimitState({
+            userId: profile.id,
+            profile,
+            sessions: reg.sessions,
+          });
+          return;
+        }
+        setDeviceLimitState(null);
+        setRemoteRevokedNotice(false);
+        localStorage.setItem(SESSION_KEY, rec.id);
         skipNextPushRef.current = true;
         setUser(profile);
         void runCloudReconcile(profile);
@@ -1334,15 +1433,80 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(() => {
+    const currentUserId = latestUserRef.current?.id;
     if (dirtyRef.current) {
       void flushCloudSync();
     }
     if (isSupabaseConfigured && supabase) {
-      void supabase.auth.signOut();
+      if (currentUserId) {
+        void revokeDeviceSession(currentUserId, activeDeviceId).finally(() => {
+          void supabase?.auth.signOut({ scope: 'local' });
+        });
+      } else {
+        void supabase.auth.signOut({ scope: 'local' });
+      }
     }
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
-  }, [flushCloudSync]);
+    setDeviceLimitState(null);
+  }, [flushCloudSync, activeDeviceId]);
+
+  const clearRemoteRevokedNotice = useCallback(() => {
+    setRemoteRevokedNotice(false);
+  }, []);
+
+  const revokeBlockedDeviceAndContinue = useCallback(
+    async (deviceId: string) => {
+      if (!deviceLimitState) return;
+      const { userId, profile } = deviceLimitState;
+      await revokeDeviceSession(userId, deviceId);
+      const reg = await registerOrTouchDeviceSession(userId);
+      if (!reg.allowed) {
+        setDeviceLimitState({ userId, profile, sessions: reg.sessions });
+        return;
+      }
+      setDeviceLimitState(null);
+      setRemoteRevokedNotice(false);
+      localStorage.setItem(SESSION_KEY, profile.id);
+      skipNextPushRef.current = true;
+      setUser(profile);
+      void runCloudReconcile(profile);
+    },
+    [deviceLimitState, runCloudReconcile]
+  );
+
+  const cancelDeviceLimit = useCallback(async () => {
+    setDeviceLimitState(null);
+    localStorage.removeItem(SESSION_KEY);
+    setUser(null);
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut({ scope: 'local' });
+    }
+  }, []);
+
+  const refreshActiveDevices = useCallback(async (): Promise<UserDeviceSession[]> => {
+    const uid = latestUserRef.current?.id;
+    if (!uid) return [];
+    return fetchUserSessions(uid);
+  }, []);
+
+  const revokeDevice = useCallback(
+    async (deviceId: string) => {
+      const uid = latestUserRef.current?.id;
+      if (!uid) return;
+      await revokeDeviceSession(uid, deviceId);
+      if (deviceId === activeDeviceId) {
+        await handleRemoteRevocation();
+      }
+    },
+    [activeDeviceId, handleRemoteRevocation]
+  );
+
+  const revokeOtherDevices = useCallback(async () => {
+    const uid = latestUserRef.current?.id;
+    if (!uid) return;
+    await revokeOtherDeviceSessions(uid);
+  }, []);
 
   const deleteAccount = useCallback(async () => {
     if (!user) return;
@@ -1401,6 +1565,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         resetFinancialData,
         signOut,
         deleteAccount,
+        activeDeviceId,
+        deviceLimitState,
+        remoteRevokedNotice,
+        clearRemoteRevokedNotice,
+        revokeBlockedDeviceAndContinue,
+        cancelDeviceLimit,
+        refreshActiveDevices,
+        revokeDevice,
+        revokeOtherDevices,
       }}
     >
       {children}

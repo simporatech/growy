@@ -700,5 +700,22 @@ export const es: Record<TranslationKey, string> = {
   'sync.syncing': 'Sincronizando...',
   'sync.offline': 'Sin conexión · Local',
   'sync.localOnly': 'Solo local',
+
+  // Active Devices & Session Management
+  'devices.title': 'Dispositivos activos',
+  'devices.subtitle': 'Se permiten hasta 5 dispositivos activos a la vez. Cierra sesión de forma remota cuando lo necesites.',
+  'devices.thisDevice': 'Este dispositivo',
+  'devices.activeNow': 'Activo ahora',
+  'devices.minutesAgo': 'Hace {n}m',
+  'devices.hoursAgo': 'Hace {n}h',
+  'devices.daysAgo': 'Hace {n}d',
+  'devices.signOutDevice': 'Cerrar sesión',
+  'devices.signingOut': 'Cerrando...',
+  'devices.signOutAllOthers': 'Cerrar sesión en los demás dispositivos',
+  'devices.loading': 'Cargando dispositivos activos...',
+  'devices.empty': 'No hay sesiones activas registradas.',
+  'devices.limitTitle': 'Límite de dispositivos alcanzado',
+  'devices.limitSubtitle': 'Ya tienes sesión iniciada en 5 dispositivos. Cierra sesión en uno de ellos para continuar aquí.',
+  'devices.remoteSignedOutNotice': 'Se cerró esta sesión desde otro dispositivo.',
 };
 
