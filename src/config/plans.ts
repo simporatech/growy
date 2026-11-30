@@ -50,8 +50,8 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
   },
   plus: {
     tier: 'plus',
-    monthlyPriceUsd: 3.99,
-    yearlyPriceUsd: 31.99,
+    monthlyPriceUsd: 4.99,
+    yearlyPriceUsd: 39.99,
     trialDays: 0,
     limits: {
       maxAccounts: 8,
@@ -66,8 +66,8 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
   },
   pro: {
     tier: 'pro',
-    monthlyPriceUsd: 6.99,
-    yearlyPriceUsd: 55.99,
+    monthlyPriceUsd: 9.99,
+    yearlyPriceUsd: 79.99,
     trialDays: 30,
     limits: {
       maxAccounts: Infinity,
@@ -118,3 +118,4 @@ export function getPaddlePriceId(tier: 'plus' | 'pro', cycle: BillingCycle): str
     ? (import.meta.env.VITE_PADDLE_PRICE_PRO_YEARLY ?? '')
     : (import.meta.env.VITE_PADDLE_PRICE_PRO_MONTHLY ?? '');
 }
+

@@ -722,7 +722,7 @@ export const en = {
   'billing.trialBadge': '30-Day Free Trial',
   'billing.monthly': 'Monthly',
   'billing.yearly': 'Yearly',
-  'billing.save33': 'Save ~33%',
+  'billing.save33': 'Save 33%',
   'billing.perMonth': '/ mo',
   'billing.perYear': '/ yr',
   'billing.plan.free': 'Free',

@@ -724,7 +724,7 @@ export const es: Record<TranslationKey, string> = {
   'billing.trialBadge': '30 días gratis',
   'billing.monthly': 'Mensual',
   'billing.yearly': 'Anual',
-  'billing.save33': 'Ahorra ~33%',
+  'billing.save33': 'Ahorra 33%',
   'billing.perMonth': '/ mes',
   'billing.perYear': '/ año',
   'billing.plan.free': 'Gratis',

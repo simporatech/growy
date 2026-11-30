@@ -3,6 +3,8 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-11-30
+- **Paddle Catalog Pricing Alignment (`plans.ts`, `en.ts`, `es.ts`):**
+  - Updated displayed pricing to match the Paddle catalog: **Growy Plus** (`$4.99/mo · $39.99/yr`) and **Growy Pro** (`$9.99/mo · $79.99/yr`), and updated the yearly toggle badge to `"Save 33%"` / `"Ahorra 33%"`.
 - **Freemium Subscription System (`Free`, `Growy Plus`, `Growy Pro` with 30-Day Trial) via Paddle Billing & Supabase:**
   - Added `public.user_subscriptions` table (read-only client RLS + `service_role` webhook mutations) and `public.increment_ai_usage()` `SECURITY DEFINER` RPC to `supabase/schema.sql`.
   - Created `src/config/plans.ts` (`Free`, `Plus` `$3.99/mo · $31.99/yr`, `Pro` `$6.99/mo · $55.99/yr` with 30-day free trial) and `src/context/SubscriptionContext.tsx`, and synced `maxDevices` (`1` Free / `3` Plus / `5` Pro) in `src/utils/deviceSession.ts`.
