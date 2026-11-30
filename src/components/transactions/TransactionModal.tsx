@@ -12,6 +12,7 @@ import {
 import { useLanguage } from '../../i18n/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { Account, BudgetCategory, Transaction, TransactionType } from '../../types/finance';
 import { calculateAccountBalance, formatCurrencyAmount } from '../../utils/accountMetrics';
 import { getTodayLocalDateString } from '../../utils/transactionMetrics';
@@ -200,6 +201,7 @@ export function TransactionModal({
   const { user } = useAuth();
   const { t } = useLanguage();
   const { currency: globalCurrency, convertBetween } = useCurrency();
+  const { isItemLocked } = useSubscription();
 
   const [type, setType] = useState<TransactionType>('expense');
   const [date, setDate] = useState(() => getTodayLocalDateString(user?.preferences.timezone));
@@ -309,6 +311,19 @@ export function TransactionModal({
 
     if (!accountId || !sourceAccount) {
       setError(t('txModal.errorAccount'));
+      return;
+    }
+    if (!editingTransaction && isItemLocked('accounts', accountId)) {
+      setError(t('billing.lockedAccountTxError'));
+      return;
+    }
+    if (
+      !editingTransaction &&
+      type === 'transfer' &&
+      toAccountId &&
+      isItemLocked('accounts', toAccountId)
+    ) {
+      setError(t('billing.lockedAccountTxError'));
       return;
     }
     if (!date) {

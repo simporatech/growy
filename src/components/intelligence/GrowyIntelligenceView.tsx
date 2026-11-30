@@ -236,8 +236,13 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
           >
             <span>
               {Number.isFinite(limits.maxAiQuestionsPerMonth)
-                ? `${Math.max(0, limits.maxAiQuestionsPerMonth - usage.aiQuestions)}/${limits.maxAiQuestionsPerMonth}`
-                : '∞'}
+                ? t('billing.aiLeftPill')
+                    .replace(
+                      '{left}',
+                      String(Math.max(0, limits.maxAiQuestionsPerMonth - usage.aiQuestions))
+                    )
+                    .replace('{max}', String(limits.maxAiQuestionsPerMonth))
+                : t('billing.aiUnlimitedPill')}
             </span>
           </button>
 

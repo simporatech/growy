@@ -13,6 +13,7 @@ import {
   FileText,
   Filter,
   Landmark,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -25,6 +26,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
 import {
   SortDirection,
   Transaction,
@@ -135,7 +137,7 @@ export function TransactionsView({
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { locale, t } = useLanguage();
-  const { canCreate, limits, openUpgradeModal } = useSubscription();
+  const { tier, canCreate, canExport, limits, usage, openUpgradeModal } = useSubscription();
 
   const openCreateTxModal = () => {
     if (!canCreate('monthlyTransactions')) {
@@ -484,9 +486,16 @@ export function TransactionsView({
       <section className="glass-card relative z-30 p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <span className="text-sm font-medium text-[#B8B8BE]">
-              {t('transactions.netCashFlow')} ({globalCurrency})
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-sm font-medium text-[#B8B8BE]">
+                {t('transactions.netCashFlow')} ({globalCurrency})
+              </span>
+              <UsagePill
+                used={usage.monthlyTransactions}
+                max={limits.maxMonthlyTransactions}
+                label={t('billing.thisMonthShort')}
+              />
+            </div>
             <h1
               className={`mt-1.5 font-display text-3xl sm:text-4xl font-bold tracking-tight tabular-nums ${
                 summary.netCashFlow < 0 ? 'text-coral' : 'text-dynamic-accent'
@@ -502,11 +511,21 @@ export function TransactionsView({
               <button
                 type="button"
                 disabled={filteredAndSortedTransactions.length === 0}
-                onClick={() => setExportMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  if (!canExport) {
+                    openUpgradeModal(t('billing.limit.export'));
+                    return;
+                  }
+                  setExportMenuOpen((prev) => !prev);
+                }}
                 aria-expanded={exportMenuOpen}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
               >
-                <Download className="text-dynamic-accent h-4 w-4" />
+                {canExport ? (
+                  <Download className="text-dynamic-accent h-4 w-4" />
+                ) : (
+                  <Lock className="text-dynamic-accent h-4 w-4" />
+                )}
                 <span>{t('accounts.export')}</span>
                 <ChevronDown
                   className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
@@ -626,6 +645,19 @@ export function TransactionsView({
           </div>
         </div>
       </section>
+
+      <QuotaBanner
+        used={usage.monthlyTransactions}
+        max={limits.maxMonthlyTransactions}
+        overQuotaMessage={t('billing.overQuota.transactions')
+          .replace('{used}', String(usage.monthlyTransactions))
+          .replace('{max}', String(limits.maxMonthlyTransactions))
+          .replace('{plan}', t(`billing.plan.${tier}` as const))}
+        nearQuotaMessage={t('billing.nearQuota.transactions')
+          .replace('{used}', String(usage.monthlyTransactions))
+          .replace('{max}', String(limits.maxMonthlyTransactions))}
+        onUpgrade={() => openUpgradeModal()}
+      />
 
       {/* Single-Row Compact Toolbar */}
       {transactions.length > 0 && (

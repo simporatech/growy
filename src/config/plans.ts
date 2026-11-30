@@ -1,6 +1,18 @@
+import type { UserFinancialData } from '../context/AuthContext';
+
 export type PlanTier = 'free' | 'plus' | 'pro';
 export type BillingCycle = 'monthly' | 'yearly';
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'paused';
+
+export type LockableResource = 'accounts' | 'budgets' | 'goals' | 'recurring' | 'loans';
+
+export interface OverQuotaLocks {
+  accounts: Set<string>;
+  budgets: Set<string>;
+  goals: Set<string>;
+  recurring: Set<string>;
+  loans: Set<string>;
+}
 
 export type PlanResource =
   | 'accounts'
@@ -118,4 +130,63 @@ export function getPaddlePriceId(tier: 'plus' | 'pro', cycle: BillingCycle): str
     ? (import.meta.env.VITE_PADDLE_PRICE_PRO_YEARLY ?? '')
     : (import.meta.env.VITE_PADDLE_PRICE_PRO_MONTHLY ?? '');
 }
+
+function getLockedIdsForList<T extends { id: string; createdAt?: string }>(
+  items: T[],
+  limit: number
+): Set<string> {
+  if (!Number.isFinite(limit)) return new Set();
+  if (limit <= 0) return new Set(items.map((item) => item.id));
+  if (items.length <= limit) return new Set();
+
+  const sortedOldestFirst = [...items].sort((a, b) => {
+    const aMs = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+    const bMs = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+    return aMs - bMs;
+  });
+
+  return new Set(sortedOldestFirst.slice(limit).map((item) => item.id));
+}
+
+export function computeOverQuotaLocks(
+  data: UserFinancialData | undefined,
+  tier: PlanTier
+): OverQuotaLocks {
+  if (!data) {
+    return {
+      accounts: new Set(),
+      budgets: new Set(),
+      goals: new Set(),
+      recurring: new Set(),
+      loans: new Set(),
+    };
+  }
+
+  const limits = getPlanLimits(tier);
+  return {
+    accounts: getLockedIdsForList(data.accounts, limits.maxAccounts),
+    budgets: getLockedIdsForList(
+      data.budgets.filter((b) => b.kind === 'expense'),
+      limits.maxBudgets
+    ),
+    goals: getLockedIdsForList(
+      data.budgets.filter((b) => b.kind === 'income'),
+      limits.maxGoals
+    ),
+    recurring: getLockedIdsForList(
+      data.subscriptions.filter((s) => s.isActive),
+      limits.maxRecurring
+    ),
+    loans: getLockedIdsForList(
+      (data.loans ?? []).filter((l) => l.paidAmount < l.principalAmount),
+      limits.maxLoans
+    ),
+  };
+}
+
+export const TIER_RANK: Record<PlanTier, number> = {
+  free: 0,
+  plus: 1,
+  pro: 2,
+};
 

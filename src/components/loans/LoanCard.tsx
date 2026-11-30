@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Calendar, CheckCircle2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Calendar, CheckCircle2, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Loan } from '../../types/finance';
 import { formatCurrencyAmount } from '../../utils/accountMetrics';
@@ -22,6 +22,8 @@ interface LoanCardProps {
   onRecordPayment: (loan: Loan) => void;
   onEdit: (loan: Loan) => void;
   onDelete: (loan: Loan) => void;
+  isOverQuotaLocked?: boolean;
+  onLockedAction?: () => void;
 }
 
 export function LoanCard({
@@ -33,6 +35,8 @@ export function LoanCard({
   onRecordPayment,
   onEdit,
   onDelete,
+  isOverQuotaLocked = false,
+  onLockedAction,
 }: LoanCardProps) {
   const { locale, t } = useLanguage();
   const remaining = getLoanRemaining(loan);
@@ -111,6 +115,12 @@ export function LoanCard({
                   · {loan.counterparty}
                 </span>
               )}
+              {isOverQuotaLocked && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-coral/35 bg-coral/15 px-2 py-0.5 text-[11px] font-semibold text-coral">
+                  <Lock className="h-3 w-3 shrink-0" />
+                  <span>{t('billing.readOnlyBadge')}</span>
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -118,12 +128,16 @@ export function LoanCard({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => onEdit(loan)}
+            onClick={() => (isOverQuotaLocked ? onLockedAction?.() : onEdit(loan))}
             aria-label={t('loans.edit')}
-            title={t('loans.edit')}
-            className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] opacity-80 hover:opacity-100 hover:bg-white/[0.1] hover:text-white active:scale-95 transition-all"
+            title={isOverQuotaLocked ? t('billing.readOnlyBadge') : t('loans.edit')}
+            className={`flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] active:scale-95 transition-all ${
+              isOverQuotaLocked
+                ? 'text-coral/80 hover:bg-coral/15'
+                : 'text-[#B8B8BE] opacity-80 hover:opacity-100 hover:bg-white/[0.1] hover:text-white'
+            }`}
           >
-            <Pencil className="h-4 w-4" />
+            {isOverQuotaLocked ? <Lock className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
           </button>
           <button
             type="button"
@@ -197,11 +211,19 @@ export function LoanCard({
         ) : (
           <button
             type="button"
-            onClick={() => onRecordPayment(loan)}
-            style={{ color: 'var(--accent-foreground)' }}
-            className="bg-dynamic-accent w-full sm:w-auto inline-flex h-11 sm:h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
+            onClick={() => (isOverQuotaLocked ? onLockedAction?.() : onRecordPayment(loan))}
+            style={isOverQuotaLocked ? undefined : { color: 'var(--accent-foreground)' }}
+            className={`w-full sm:w-auto inline-flex h-11 sm:h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold active:scale-[0.98] transition-all ${
+              isOverQuotaLocked
+                ? 'border border-coral/35 bg-coral/15 text-coral hover:bg-coral/20'
+                : 'bg-dynamic-accent hover:opacity-90'
+            }`}
           >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
+            {isOverQuotaLocked ? (
+              <Lock className="h-4 w-4" />
+            ) : (
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+            )}
             <span>{t('loans.recordPayment')}</span>
           </button>
         )}

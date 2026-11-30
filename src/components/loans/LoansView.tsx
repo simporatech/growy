@@ -25,6 +25,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
 import {
   Loan,
   LoanDirection,
@@ -119,7 +120,8 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
-  const { canCreate, limits, openUpgradeModal } = useSubscription();
+  const { tier, canCreate, canExport, limits, usage, isItemLocked, openUpgradeModal } =
+    useSubscription();
   const isLoansLocked = limits.maxLoans === 0;
 
   const openCreateLoanModal = () => {
@@ -397,9 +399,16 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
       <section className="glass-card relative z-30 p-6 sm:p-7 rounded-3xl space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              {t('nav.loans')}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                {t('nav.loans')}
+              </h1>
+              <UsagePill
+                used={usage.loans}
+                max={limits.maxLoans}
+                label={t('billing.activeShort')}
+              />
+            </div>
             <p className="mt-1 text-sm text-[#B8B8BE]">{t('loans.subtitle')}</p>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-3">
@@ -422,11 +431,21 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
               <div ref={exportMenuRef} className="relative">
                 <button
                   type="button"
-                  onClick={() => setExportMenuOpen((prev) => !prev)}
+                  onClick={() => {
+                    if (!canExport) {
+                      openUpgradeModal(t('billing.limit.export'));
+                      return;
+                    }
+                    setExportMenuOpen((prev) => !prev);
+                  }}
                   aria-expanded={exportMenuOpen}
                   className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#333333]/40 px-4 text-sm font-medium text-white backdrop-blur-xl hover:bg-white/[0.08] active:scale-[0.98] transition-all"
                 >
-                  <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
+                  {canExport ? (
+                    <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
+                  ) : (
+                    <Lock className="text-dynamic-accent h-4 w-4 shrink-0" />
+                  )}
                   <span>{t('accounts.export')}</span>
                   <ChevronDown
                     className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
@@ -522,6 +541,16 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
           </div>
         </div>
       </section>
+
+      <QuotaBanner
+        used={usage.loans}
+        max={limits.maxLoans}
+        overQuotaMessage={t('billing.overQuota.loans')
+          .replace('{used}', String(usage.loans))
+          .replace('{max}', String(limits.maxLoans))
+          .replace('{plan}', t(`billing.plan.${tier}` as const))}
+        onUpgrade={() => openUpgradeModal()}
+      />
 
       {/* Single-Row Search, Multi-Filter & Bidirectional Sort Toolbar */}
       {loans.length > 0 && (
@@ -665,6 +694,15 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
                 timezone={timezone}
                 isHighlighted={highlightedLoanId === loan.id}
                 convertToGlobal={convertToGlobal}
+                isOverQuotaLocked={isItemLocked('loans', loan.id)}
+                onLockedAction={() =>
+                  openUpgradeModal(
+                    t('billing.overQuota.loans')
+                      .replace('{used}', String(usage.loans))
+                      .replace('{max}', String(limits.maxLoans))
+                      .replace('{plan}', t(`billing.plan.${tier}` as const))
+                  )
+                }
                 onRecordPayment={(item) => setPayingLoan(item)}
                 onEdit={(item) => {
                   setEditingLoan(item);

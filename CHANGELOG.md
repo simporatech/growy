@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-11-30
+- **High-Visibility Subscription Presence & Safe Downgrade Over-Quota Locking:**
+  - **Plan Pill (`AppShell.tsx`):** Added clickable current plan pill (`Free`, `Plus`, `Pro`, or `Pro Trial · Xd left`) to desktop sidebar (expanded & collapsed), mobile top header, and mobile More bottom sheet.
+  - **Proactive Usage Meters & Export Gating (`QuotaBanner.tsx`, `AccountsView`, `TransactionsView`, `BudgetsView`, `SubscriptionsView`, `LoansView`, `GrowyIntelligenceView`):** Added header `UsagePill` counters, 80%+ monthly transaction warning banner, `X / Y AI questions left` header pill, and contextual `UpgradeModal` triggers on Free export attempts.
+  - **Safe Downgrade & Read-Only Excess Freezing (`plans.ts`, `SubscriptionContext.tsx`, `subscriptionAutomation.ts`, `UpgradeModal.tsx`):** Preserves 100% of existing data on downgrade/expiration, keeps the oldest `N` items active, marks excess items as `Read-only · Plan limit` (or `Paused · Plan limit` for recurring rules, skipping auto-billing execution), blocks new transactions on locked accounts (`TransactionModal.tsx`), and displays a **Downgrade Warning** impact summary inside `UpgradeModal.tsx`.
 - **Paddle Webhook Deployment & Env Compatibility (`supabase/functions/paddle-webhook/index.ts`):**
   - Deployed `paddle-webhook` Edge Function (`--no-verify-jwt --use-api`) to Supabase project `qixxtepmlubcchknzgbr`.
   - Verified `Paddle-Signature` HMAC-SHA256 verification (`PADDLE_WEBHOOK_SECRET`) and dual env lookup (`PADDLE_PRICE_*` and `VITE_PADDLE_PRICE_*`) for all 4 catalog price IDs, plus checkout/subscription sync refinements.

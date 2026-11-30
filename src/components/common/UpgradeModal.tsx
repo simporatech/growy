@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Crown, Sparkles, X, Zap } from 'lucide-react';
-import { BillingCycle, getPaddlePriceId, PLAN_DEFINITIONS } from '../../config/plans';
+import { AlertTriangle, Check, Crown, Sparkles, X, Zap } from 'lucide-react';
+import {
+  BillingCycle,
+  getPaddlePriceId,
+  getPlanLimits,
+  PLAN_DEFINITIONS,
+  PlanTier,
+  TIER_RANK,
+} from '../../config/plans';
 import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -10,15 +17,28 @@ import { isPaddleConfigured, openPaddleCheckout } from '../../utils/paddle';
 
 export function UpgradeModal() {
   const { user } = useAuth();
-  const { tier, upgradeModalOpen, upgradeReason, closeUpgradeModal } = useSubscription();
+  const { tier, usage, upgradeModalOpen, upgradeReason, closeUpgradeModal } = useSubscription();
   const { locale, t } = useLanguage();
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [loadingTier, setLoadingTier] = useState<'plus' | 'pro' | null>(null);
+  const [pendingDowngradeTier, setPendingDowngradeTier] = useState<PlanTier | null>(null);
 
   if (typeof document === 'undefined') return null;
 
-  const handleCheckout = async (targetTier: 'plus' | 'pro') => {
+  const getDowngradeImpact = (targetTier: PlanTier) => {
+    const targetLimits = getPlanLimits(targetTier);
+    const items = [
+      { label: t('nav.accounts'), current: usage.accounts, max: targetLimits.maxAccounts },
+      { label: t('budgets.expenseTab'), current: usage.budgets, max: targetLimits.maxBudgets },
+      { label: t('budgets.incomeTab'), current: usage.goals, max: targetLimits.maxGoals },
+      { label: t('nav.subscriptions'), current: usage.recurring, max: targetLimits.maxRecurring },
+      { label: t('nav.loans'), current: usage.loans, max: targetLimits.maxLoans },
+    ];
+    return items.filter((item) => Number.isFinite(item.max) && item.current > item.max);
+  };
+
+  const executeCheckout = async (targetTier: 'plus' | 'pro') => {
     if (!user) return;
     setCheckoutError(null);
     const priceId = getPaddlePriceId(targetTier, cycle);
@@ -41,6 +61,17 @@ export function UpgradeModal() {
       setCheckoutError(t('billing.checkoutUnavailable'));
     } finally {
       setLoadingTier(null);
+    }
+  };
+
+  const handlePlanSelect = (targetTier: PlanTier) => {
+    if (targetTier === tier) return;
+    if (TIER_RANK[targetTier] < TIER_RANK[tier]) {
+      setPendingDowngradeTier(targetTier);
+      return;
+    }
+    if (targetTier === 'plus' || targetTier === 'pro') {
+      void executeCheckout(targetTier);
     }
   };
 
@@ -178,9 +209,19 @@ export function UpgradeModal() {
                     </ul>
                   </div>
 
-                  <div className="h-11 flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-sm font-medium text-[#B8B8BE]">
-                    {tier === 'free' ? t('billing.currentPlan') : t('billing.included')}
-                  </div>
+                  {tier === 'free' ? (
+                    <div className="h-11 flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-sm font-medium text-[#B8B8BE]">
+                      {t('billing.currentPlan')}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handlePlanSelect('free')}
+                      className="h-11 w-full rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white active:scale-[0.98] transition-all"
+                    >
+                      {t('billing.downgradeToFree')}
+                    </button>
+                  )}
                 </div>
 
                 {/* Growy Plus Tier */}
@@ -222,7 +263,7 @@ export function UpgradeModal() {
                   <button
                     type="button"
                     disabled={tier === 'plus' || loadingTier !== null}
-                    onClick={() => void handleCheckout('plus')}
+                    onClick={() => handlePlanSelect('plus')}
                     className={`h-11 w-full rounded-xl px-4 text-sm font-semibold transition-all active:scale-[0.98] ${
                       tier === 'plus'
                         ? 'border border-dynamic-accent bg-dynamic-accent-subtle text-dynamic-accent cursor-default'
@@ -233,7 +274,9 @@ export function UpgradeModal() {
                       ? t('billing.currentPlan')
                       : loadingTier === 'plus'
                         ? t('billing.openingCheckout')
-                        : t('billing.upgradeToPlus')}
+                        : tier === 'pro'
+                          ? t('billing.switchToPlus')
+                          : t('billing.upgradeToPlus')}
                   </button>
                 </div>
 
@@ -278,7 +321,7 @@ export function UpgradeModal() {
                   <button
                     type="button"
                     disabled={tier === 'pro' || loadingTier !== null}
-                    onClick={() => void handleCheckout('pro')}
+                    onClick={() => handlePlanSelect('pro')}
                     style={tier === 'pro' ? undefined : { color: 'var(--accent-foreground)' }}
                     className={`h-11 w-full rounded-xl px-4 text-sm font-semibold transition-all active:scale-[0.98] ${
                       tier === 'pro'
@@ -294,6 +337,72 @@ export function UpgradeModal() {
                   </button>
                 </div>
               </div>
+
+              {/* Downgrade Warning Confirmation Panel */}
+              {pendingDowngradeTier && (
+                <div className="rounded-3xl border border-amber-400/35 bg-amber-400/10 p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-400/15">
+                      <AlertTriangle className="h-5 w-5 text-amber-300" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-base font-semibold text-white">
+                        {t('billing.downgradeTitle').replace(
+                          '{plan}',
+                          t(`billing.plan.${pendingDowngradeTier}` as const)
+                        )}
+                      </h3>
+                      <p className="mt-1 text-sm text-amber-100/90 leading-relaxed">
+                        {t('billing.downgradeNoDataLoss')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {getDowngradeImpact(pendingDowngradeTier).length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {getDowngradeImpact(pendingDowngradeTier).map((row) => (
+                        <div
+                          key={row.label}
+                          className="rounded-2xl border border-white/[0.08] bg-black/35 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs tabular-nums"
+                        >
+                          <span className="font-medium text-white/90">{row.label}</span>
+                          <span className="text-amber-200 font-semibold">
+                            {t('billing.downgradeRowSummary')
+                              .replace('{current}', String(row.current))
+                              .replace('{active}', String(row.max))
+                              .replace('{locked}', String(row.current - row.max))}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPendingDowngradeTier(null)}
+                      className="h-10 rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 text-xs font-semibold text-white hover:bg-white/[0.12] transition-all"
+                    >
+                      {t('billing.keepCurrentPlan')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = pendingDowngradeTier;
+                        setPendingDowngradeTier(null);
+                        if (target === 'plus') {
+                          void executeCheckout('plus');
+                        } else {
+                          setCheckoutError(t('billing.cancelViaPaddleNotice'));
+                        }
+                      }}
+                      className="h-10 rounded-xl border border-amber-400/40 bg-amber-400/20 px-4 text-xs font-semibold text-amber-200 hover:bg-amber-400/30 transition-all"
+                    >
+                      {t('billing.confirmDowngrade')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         </motion.div>

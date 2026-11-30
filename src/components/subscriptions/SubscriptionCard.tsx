@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Calendar, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRight, Calendar, Lock, Pencil, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
   Account,
@@ -29,6 +29,8 @@ interface SubscriptionCardProps {
   onToggleActive: (sub: Subscription) => void;
   onEdit: (sub: Subscription) => void;
   onDelete: (sub: Subscription) => void;
+  isOverQuotaLocked?: boolean;
+  onLockedAction?: () => void;
 }
 
 const SHORT_FREQ_SUFFIX: Record<'en' | 'es', Record<BillingFrequency, string>> = {
@@ -60,6 +62,8 @@ export function SubscriptionCard({
   onToggleActive,
   onEdit,
   onDelete,
+  isOverQuotaLocked = false,
+  onLockedAction,
 }: SubscriptionCardProps) {
   const { locale, t } = useLanguage();
   const kind: TransactionType = subscription.kind ?? 'expense';
@@ -161,6 +165,12 @@ export function SubscriptionCard({
                 </>
               )}
             </p>
+            {isOverQuotaLocked && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-coral/35 bg-coral/15 px-2 py-0.5 text-[11px] font-semibold text-coral">
+                <Lock className="h-3 w-3 shrink-0" />
+                <span>{t('billing.pausedLimitBadge')}</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -168,31 +178,45 @@ export function SubscriptionCard({
           <button
             type="button"
             role="switch"
-            aria-checked={subscription.isActive}
+            aria-checked={isOverQuotaLocked ? false : subscription.isActive}
             aria-label={subscription.isActive ? t('subs.pauseAction') : t('subs.resumeAction')}
-            title={subscription.isActive ? t('subs.pauseAction') : t('subs.resumeAction')}
-            onClick={() => onToggleActive(subscription)}
+            title={
+              isOverQuotaLocked
+                ? t('billing.pausedLimitBadge')
+                : subscription.isActive
+                  ? t('subs.pauseAction')
+                  : t('subs.resumeAction')
+            }
+            onClick={() => (isOverQuotaLocked ? onLockedAction?.() : onToggleActive(subscription))}
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors p-0.5 ${
-              subscription.isActive
-                ? 'bg-dynamic-accent border-dynamic-accent'
-                : 'bg-black/40 border-white/[0.14]'
+              isOverQuotaLocked
+                ? 'bg-black/40 border-coral/35 opacity-60'
+                : subscription.isActive
+                  ? 'bg-dynamic-accent border-dynamic-accent'
+                  : 'bg-black/40 border-white/[0.14]'
             }`}
           >
             <span
               className={`inline-block h-5 w-5 rounded-full bg-[#1A1A1C] shadow transition-transform ${
-                subscription.isActive ? 'translate-x-5' : 'translate-x-0 bg-white/75'
+                subscription.isActive && !isOverQuotaLocked
+                  ? 'translate-x-5'
+                  : 'translate-x-0 bg-white/75'
               }`}
             />
           </button>
 
           <button
             type="button"
-            onClick={() => onEdit(subscription)}
+            onClick={() => (isOverQuotaLocked ? onLockedAction?.() : onEdit(subscription))}
             aria-label={t('subs.edit')}
-            title={t('subs.edit')}
-            className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] opacity-80 hover:opacity-100 hover:bg-white/[0.1] hover:text-white active:scale-95 transition-all"
+            title={isOverQuotaLocked ? t('billing.readOnlyBadge') : t('subs.edit')}
+            className={`flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] active:scale-95 transition-all ${
+              isOverQuotaLocked
+                ? 'text-coral/80 hover:bg-coral/15'
+                : 'text-[#B8B8BE] opacity-80 hover:opacity-100 hover:bg-white/[0.1] hover:text-white'
+            }`}
           >
-            <Pencil className="h-4 w-4" />
+            {isOverQuotaLocked ? <Lock className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
           </button>
 
           <button

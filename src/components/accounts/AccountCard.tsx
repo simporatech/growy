@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Lock, Pencil, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account } from '../../types/finance';
 import { formatCurrencyAmount } from '../../utils/accountMetrics';
@@ -13,6 +13,8 @@ interface AccountCardProps {
   onEdit?: () => void;
   onDelete?: () => void;
   preview?: boolean;
+  isOverQuotaLocked?: boolean;
+  onLockedAction?: () => void;
 }
 
 function EmvChipSvg({ color }: { color: string }) {
@@ -55,6 +57,8 @@ export function AccountCard({
   onEdit,
   onDelete,
   preview = false,
+  isOverQuotaLocked = false,
+  onLockedAction,
 }: AccountCardProps) {
   const { t } = useLanguage();
   const showConverted = account.currency !== globalCurrency;
@@ -136,6 +140,12 @@ export function AccountCard({
             <p className="text-[13px] text-[#B8B8BE] truncate">
               {typeLabel} · <span className="font-mono text-white/80">{account.currency}</span>
             </p>
+            {isOverQuotaLocked && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-coral/35 bg-coral/15 px-2 py-0.5 text-[11px] font-semibold text-coral">
+                <Lock className="h-3 w-3 shrink-0" />
+                <span>{t('billing.readOnlyBadge')}</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -145,12 +155,16 @@ export function AccountCard({
             {onEdit && (
               <button
                 type="button"
-                onClick={onEdit}
+                onClick={isOverQuotaLocked ? onLockedAction : onEdit}
                 aria-label={t('accounts.edit')}
-                title={t('accounts.edit')}
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white active:scale-95 transition-all"
+                title={isOverQuotaLocked ? t('billing.readOnlyBadge') : t('accounts.edit')}
+                className={`flex h-11 w-11 items-center justify-center rounded-xl transition-all active:scale-95 ${
+                  isOverQuotaLocked
+                    ? 'text-coral/80 hover:bg-coral/15'
+                    : 'text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white'
+                }`}
               >
-                <Pencil className="h-4 w-4" />
+                {isOverQuotaLocked ? <Lock className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
               </button>
             )}
             {onDelete && (

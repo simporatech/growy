@@ -68,7 +68,8 @@ export function advanceBillingDate(dateStr: string, frequency: BillingFrequency)
 export function processDueSubscriptions(
   user: UserProfile,
   convertCurrency: (amount: number, fromCurrency: string, toCurrency?: string) => number,
-  globalCurrency: string
+  globalCurrency: string,
+  lockedRecurringIds?: Set<string>
 ): AutoBillingResult | null {
   const subscriptions = user.data.subscriptions ?? [];
   if (subscriptions.length === 0) return null;
@@ -92,7 +93,7 @@ export function processDueSubscriptions(
     );
 
   const updatedSubscriptions = subscriptions.map((sub) => {
-    if (!sub.isActive) {
+    if (!sub.isActive || lockedRecurringIds?.has(sub.id)) {
       return sub;
     }
 

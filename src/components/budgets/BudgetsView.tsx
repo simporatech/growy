@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   Filter,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -23,6 +24,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
 import {
   BudgetCategory,
   BudgetsSortOption,
@@ -122,7 +124,8 @@ export function BudgetsView() {
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
-  const { canCreate, limits, openUpgradeModal } = useSubscription();
+  const { tier, canCreate, canExport, limits, usage, isItemLocked, openUpgradeModal } =
+    useSubscription();
 
   const openCreateCategoryModal = () => {
     const resource = activeKind === 'expense' ? 'budgets' : 'goals';
@@ -418,9 +421,16 @@ export function BudgetsView() {
       <section className="glass-card relative z-30 p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              {t('nav.budgets')}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                {t('nav.budgets')}
+              </h1>
+              <UsagePill
+                used={activeKind === 'expense' ? usage.budgets : usage.goals}
+                max={activeKind === 'expense' ? limits.maxBudgets : limits.maxGoals}
+                label={activeKind === 'expense' ? t('budgets.expenseTab') : t('budgets.incomeTab')}
+              />
+            </div>
             <p className="mt-1 text-sm text-[#B8B8BE]">{t('placeholder.budgetsDesc')}</p>
           </div>
 
@@ -430,11 +440,21 @@ export function BudgetsView() {
               <button
                 type="button"
                 disabled={filteredAndSorted.length === 0}
-                onClick={() => setExportMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  if (!canExport) {
+                    openUpgradeModal(t('billing.limit.export'));
+                    return;
+                  }
+                  setExportMenuOpen((prev) => !prev);
+                }}
                 aria-expanded={exportMenuOpen}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
               >
-                <Download className="text-dynamic-accent h-4 w-4" />
+                {canExport ? (
+                  <Download className="text-dynamic-accent h-4 w-4" />
+                ) : (
+                  <Lock className="text-dynamic-accent h-4 w-4" />
+                )}
                 <span>{t('accounts.export')}</span>
                 <ChevronDown
                   className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
@@ -574,6 +594,18 @@ export function BudgetsView() {
           </div>
         </div>
       </section>
+
+      <QuotaBanner
+        used={activeKind === 'expense' ? usage.budgets : usage.goals}
+        max={activeKind === 'expense' ? limits.maxBudgets : limits.maxGoals}
+        overQuotaMessage={t(
+          activeKind === 'expense' ? 'billing.overQuota.budgets' : 'billing.overQuota.goals'
+        )
+          .replace('{used}', String(activeKind === 'expense' ? usage.budgets : usage.goals))
+          .replace('{max}', String(activeKind === 'expense' ? limits.maxBudgets : limits.maxGoals))
+          .replace('{plan}', t(`billing.plan.${tier}` as const))}
+        onUpgrade={() => openUpgradeModal()}
+      />
 
       {/* 2-Tab Segmented Control */}
       <div
@@ -770,19 +802,46 @@ export function BudgetsView() {
             className="grid grid-cols-1 md:grid-cols-2 gap-5"
           >
             <AnimatePresence>
-              {filteredAndSorted.map(({ category, metrics }) => (
-                <BudgetCard
-                  key={category.id}
-                  category={category}
-                  metrics={metrics}
-                  globalCurrency={globalCurrency}
-                  onEdit={() => {
-                    setEditingCategory(category);
-                    setModalOpen(true);
-                  }}
-                  onDelete={() => setDeletingCategory(category)}
-                />
-              ))}
+              {filteredAndSorted.map(({ category, metrics }) => {
+                const locked = isItemLocked(
+                  category.kind === 'expense' ? 'budgets' : 'goals',
+                  category.id
+                );
+                return (
+                  <BudgetCard
+                    key={category.id}
+                    category={category}
+                    metrics={metrics}
+                    globalCurrency={globalCurrency}
+                    isOverQuotaLocked={locked}
+                    onLockedAction={() =>
+                      openUpgradeModal(
+                        t(
+                          category.kind === 'expense'
+                            ? 'billing.overQuota.budgets'
+                            : 'billing.overQuota.goals'
+                        )
+                          .replace(
+                            '{used}',
+                            String(category.kind === 'expense' ? usage.budgets : usage.goals)
+                          )
+                          .replace(
+                            '{max}',
+                            String(
+                              category.kind === 'expense' ? limits.maxBudgets : limits.maxGoals
+                            )
+                          )
+                          .replace('{plan}', t(`billing.plan.${tier}` as const))
+                      )
+                    }
+                    onEdit={() => {
+                      setEditingCategory(category);
+                      setModalOpen(true);
+                    }}
+                    onDelete={() => setDeletingCategory(category)}
+                  />
+                );
+              })}
             </AnimatePresence>
           </motion.div>
         )}

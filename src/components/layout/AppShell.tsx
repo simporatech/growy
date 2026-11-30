@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Cloud,
   CloudOff,
+  Crown,
   HandCoins,
   Landmark,
   LayoutDashboard,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
 import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscriptionAutomation';
@@ -133,6 +135,7 @@ function SidebarTooltip({ label, show }: { label: string; show: boolean }) {
 export function AppShell() {
   const { user, syncStatus, signOut, updateUserPreferences, applyAutoBilling } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
+  const { tier, status, trialDaysLeft, lockedIds, openUpgradeModal } = useSubscription();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [logoSrc, setLogoSrc] = useState('/assets/brand/growy-logo.svg');
@@ -159,7 +162,7 @@ export function AppShell() {
 
   useEffect(() => {
     if (!user) return;
-    const result = processDueSubscriptions(user, convertBetween, globalCurrency);
+    const result = processDueSubscriptions(user, convertBetween, globalCurrency, lockedIds.recurring);
     if (result) {
       applyAutoBilling(
         result.generatedTransactions,
@@ -177,6 +180,7 @@ export function AppShell() {
     globalCurrency,
     convertBetween,
     applyAutoBilling,
+    lockedIds.recurring,
   ]);
 
   const collapsed = user?.preferences.sidebarCollapsed ?? false;
@@ -206,6 +210,15 @@ export function AppShell() {
   );
   const isMoreActive =
     mobileMoreOpen || ['budgets', 'subscriptions', 'loans', 'settings'].includes(activeTab);
+
+  const planBadgeLabel =
+    tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
+      ? t('billing.pillProTrial').replace('{n}', String(trialDaysLeft))
+      : t(`billing.plan.${tier}` as const);
+  const planBadgeCompact =
+    tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
+      ? `${t('billing.plan.pro')} · ${trialDaysLeft}d`
+      : t(`billing.plan.${tier}` as const);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -334,6 +347,20 @@ export function AppShell() {
             >
               {collapsed ? (
                 <div className="w-full flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal()}
+                    aria-label={planBadgeLabel}
+                    className={`group relative flex h-9 w-11 mx-auto items-center justify-center rounded-xl border transition-all active:scale-95 ${
+                      tier === 'free'
+                        ? 'border-white/[0.08] bg-black/25 text-[#B8B8BE] hover:border-dynamic-accent hover:text-dynamic-accent'
+                        : 'border-dynamic-accent bg-dynamic-accent-subtle text-dynamic-accent'
+                    }`}
+                  >
+                    <Crown className="h-4 w-4" />
+                    <SidebarTooltip label={planBadgeLabel} show={collapsed} />
+                  </button>
+
                   <div
                     title={
                       syncStatus === 'synced'
@@ -390,6 +417,26 @@ export function AppShell() {
                 </div>
               ) : (
                 <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal()}
+                    className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all active:scale-[0.98] ${
+                      tier === 'free'
+                        ? 'border-white/[0.08] bg-black/25 text-white/90 hover:border-dynamic-accent'
+                        : 'border-dynamic-accent bg-dynamic-accent-subtle text-dynamic-accent'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                      <Crown className="h-3.5 w-3.5 shrink-0 text-dynamic-accent" />
+                      <span className="truncate">{planBadgeLabel}</span>
+                    </span>
+                    {tier !== 'pro' && (
+                      <span className="shrink-0 rounded-full bg-dynamic-accent px-2 py-0.5 text-[10px] font-bold text-[#1A1A1C]">
+                        {t('billing.upgradeShort')}
+                      </span>
+                    )}
+                  </button>
+
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-1.5 text-xs">
                     <span className="inline-flex items-center gap-1.5 text-[#B8B8BE]">
                       {syncStatus === 'syncing' ? (
@@ -490,7 +537,20 @@ export function AppShell() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openUpgradeModal()}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold backdrop-blur-xl transition-all active:scale-95 ${
+                tier === 'free'
+                  ? 'border-white/[0.1] bg-[#2C2C2E]/70 text-white/90'
+                  : 'border-dynamic-accent bg-dynamic-accent-subtle text-dynamic-accent'
+              }`}
+            >
+              <Crown className="h-3 w-3 text-dynamic-accent shrink-0" />
+              <span className="truncate max-w-[92px]">{planBadgeCompact}</span>
+            </button>
+
             <div
               className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#2C2C2E]/70 px-2.5 text-[11px] font-medium backdrop-blur-xl"
               aria-live="polite"
@@ -780,6 +840,17 @@ export function AppShell() {
                         <p className="truncate text-sm font-semibold text-white">{user?.fullName}</p>
                         <p className="truncate text-xs text-[#B8B8BE]">{user?.email}</p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMoreOpen(false);
+                          openUpgradeModal();
+                        }}
+                        className="shrink-0 inline-flex items-center gap-1 rounded-full border border-dynamic-accent bg-dynamic-accent-subtle px-2.5 py-1 text-xs font-semibold text-dynamic-accent active:scale-95 transition-all"
+                      >
+                        <Crown className="h-3 w-3" />
+                        <span>{planBadgeCompact}</span>
+                      </button>
                     </div>
 
                     {/* Secondary Navigation */}

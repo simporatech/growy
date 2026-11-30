@@ -1,8 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   BillingCycle,
+  computeOverQuotaLocks,
   getLimitForResource,
   getPlanLimits,
+  LockableResource,
+  OverQuotaLocks,
   PlanLimits,
   PlanResource,
   PlanTier,
@@ -46,6 +49,10 @@ interface SubscriptionContextValue {
   currentPeriodEnd: string | null;
   limits: PlanLimits;
   usage: PlanUsage;
+  lockedIds: OverQuotaLocks;
+  isItemLocked: (resource: LockableResource, id: string) => boolean;
+  canExport: boolean;
+  trialDaysLeft: number | null;
   isLoading: boolean;
   canCreate: (resource: PlanResource) => boolean;
   consumeAiQuestion: () => Promise<{ allowed: boolean; used: number; limit: number | null }>;
@@ -143,6 +150,23 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const isEntitled = status === 'active' || status === 'trialing';
   const tier: PlanTier = isEntitled ? rawTier : 'free';
   const limits = useMemo(() => getPlanLimits(tier), [tier]);
+  const canExport = tier !== 'free';
+  const trialDaysLeft = useMemo(() => {
+    if (status !== 'trialing' || !row?.trial_ends_at) return null;
+    const ms = Date.parse(row.trial_ends_at) - Date.now();
+    if (!Number.isFinite(ms) || ms <= 0) return 0;
+    return Math.max(1, Math.ceil(ms / 86400000));
+  }, [status, row?.trial_ends_at]);
+
+  const lockedIds = useMemo(
+    () => computeOverQuotaLocks(user?.data, tier),
+    [user?.data, tier]
+  );
+
+  const isItemLocked = useCallback(
+    (resource: LockableResource, id: string): boolean => lockedIds[resource].has(id),
+    [lockedIds]
+  );
 
   const aiQuestionsUsed = useMemo(() => {
     if (!isSupabaseConfigured || !supabase) {
@@ -278,6 +302,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         currentPeriodEnd: row?.current_period_end ?? null,
         limits,
         usage,
+        lockedIds,
+        isItemLocked,
+        canExport,
+        trialDaysLeft,
         isLoading,
         canCreate,
         consumeAiQuestion,

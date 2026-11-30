@@ -13,6 +13,7 @@ import {
   FileText,
   Filter,
   Landmark,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -24,6 +25,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, AccountType, AccountsSortOption, SortDirection } from '../../types/finance';
+import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
 import {
   calculateAccountBalance,
   calculateCurrencySubtotals,
@@ -130,7 +132,8 @@ export function AccountsView() {
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
-  const { canCreate, limits, openUpgradeModal } = useSubscription();
+  const { tier, canCreate, canExport, limits, usage, isItemLocked, openUpgradeModal } =
+    useSubscription();
 
   const savedAccountsFilters = user?.preferences.viewFilters?.accounts;
   const [searchQuery, setSearchQuery] = useState(savedAccountsFilters?.search ?? '');
@@ -395,12 +398,11 @@ export function AccountsView() {
                 <Sparkles className="h-3 w-3" />
                 {t('accounts.liveFxBadge')} · {globalCurrency}
               </span>
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[13px] font-medium text-[#B8B8BE] tabular-nums">
-                {accounts.length}{' '}
-                {accounts.length === 1
-                  ? t('accounts.accountCountSingular')
-                  : t('accounts.accountCountPlural')}
-              </span>
+              <UsagePill
+                used={usage.accounts}
+                max={limits.maxAccounts}
+                label={t('accounts.accountCountPlural')}
+              />
             </div>
             <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
               {formatCurrencyAmount(totalPortfolio, globalCurrency)}
@@ -413,11 +415,21 @@ export function AccountsView() {
               <button
                 type="button"
                 disabled={filteredAndSortedAccounts.length === 0}
-                onClick={() => setExportMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  if (!canExport) {
+                    openUpgradeModal(t('billing.limit.export'));
+                    return;
+                  }
+                  setExportMenuOpen((prev) => !prev);
+                }}
                 aria-expanded={exportMenuOpen}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
               >
-                <Download className="text-dynamic-accent h-4 w-4" />
+                {canExport ? (
+                  <Download className="text-dynamic-accent h-4 w-4" />
+                ) : (
+                  <Lock className="text-dynamic-accent h-4 w-4" />
+                )}
                 <span>{t('accounts.export')}</span>
                 <ChevronDown
                   className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
@@ -501,6 +513,16 @@ export function AccountsView() {
           </div>
         )}
       </section>
+
+      <QuotaBanner
+        used={usage.accounts}
+        max={limits.maxAccounts}
+        overQuotaMessage={t('billing.overQuota.accounts')
+          .replace('{used}', String(usage.accounts))
+          .replace('{max}', String(limits.maxAccounts))
+          .replace('{plan}', t(`billing.plan.${tier}` as const))}
+        onUpgrade={() => openUpgradeModal()}
+      />
 
       {/* Single-Row Compact Toolbar */}
       {accounts.length > 0 && (
@@ -645,6 +667,15 @@ export function AccountsView() {
                   currentBalance={currentBalance}
                   globalCurrency={globalCurrency}
                   convertedBalance={convertedBalance}
+                  isOverQuotaLocked={isItemLocked('accounts', account.id)}
+                  onLockedAction={() =>
+                    openUpgradeModal(
+                      t('billing.overQuota.accounts')
+                        .replace('{used}', String(usage.accounts))
+                        .replace('{max}', String(limits.maxAccounts))
+                        .replace('{plan}', t(`billing.plan.${tier}` as const))
+                    )
+                  }
                   onEdit={() => openEditModal(account)}
                   onDelete={() => setDeletingAccount(account)}
                 />
