@@ -2,6 +2,11 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-11-30
+- **Real Supabase Account Deletion (`supabase/schema.sql`, `AuthContext.tsx`):**
+  - Added idempotent `public.delete_own_user()` `SECURITY DEFINER` RPC function to `supabase/schema.sql` (`revoke all ... from public; grant execute ... to authenticated`) to delete both `public.user_vaults` and `auth.users` for `auth.uid()`.
+  - Updated `deleteAccount` in `AuthContext.tsx` to invoke `await supabase.rpc('delete_own_user')`, clear per-user `localStorage` records, and call `await supabase.auth.signOut()` so deleted emails can be freshly re-registered.
+
 ## 2026-11-25
 - **Mobile-First Responsive UI Overhaul (`< 768px` / `md`):**
   - **Native Mobile Shell & Bottom Tab Bar (`AppShell.tsx`, `index.css`, `index.html`, `en.ts`, `es.ts`):** Added `viewport-fit=cover`, global `overflow-x: hidden`, `.no-scrollbar` utility, sticky mobile top bar (`h-14`) with compact Cloud Sync status pill and `h-11` Settings button, 5-tab mobile bottom bar (`Overview`, `Accounts`, `Activity`, `Growy AI`, `More`) with `min-h-[56px]` targets and `env(safe-area-inset-bottom)` clearance, plus a portaled glassmorphic **More** bottom sheet for `Budgets & Goals`, `Recurring`, `Loans`, `Settings`, user profile, and `Sign Out`.

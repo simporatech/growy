@@ -113,7 +113,7 @@ interface AuthContextValue {
   importUserBackup: (file: File) => Promise<{ ok: boolean; errorKey?: string }>;
   resetFinancialData: () => void;
   signOut: () => void;
-  deleteAccount: () => void;
+  deleteAccount: () => Promise<void>;
 }
 
 const EMAIL_INDEX_KEY = 'growy_email_index_v1';
@@ -1344,22 +1344,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, [flushCloudSync]);
 
-  const deleteAccount = useCallback(() => {
+  const deleteAccount = useCallback(async () => {
     if (!user) return;
-    if (isSupabaseConfigured && supabase) {
-      void deleteCloudVault(user.id).finally(() => {
-        void supabase?.auth.signOut();
-      });
-    }
-    localStorage.removeItem(getUserStorageKey(user.id));
+    const userId = user.id;
+    const userEmail = user.email;
+
+    localStorage.removeItem(getUserStorageKey(userId));
     const index = readEmailIndex();
-    const normalized = normalizeEmail(user.email);
+    const normalized = normalizeEmail(userEmail);
     if (index[normalized]) {
       delete index[normalized];
       writeEmailIndex(index);
     }
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.rpc('delete_own_user');
+      if (error) {
+        await deleteCloudVault(userId);
+      }
+      await supabase.auth.signOut();
+    }
   }, [user]);
 
   return (

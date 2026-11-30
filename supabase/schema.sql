@@ -56,3 +56,19 @@ create trigger on_user_vault_updated
   for each row
   execute function public.handle_user_vault_updated_at();
 
+-- Secure self-service account deletion (wipes user_vaults + auth.users record)
+create or replace function public.delete_own_user()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.user_vaults where user_id = auth.uid();
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_own_user() from public;
+grant execute on function public.delete_own_user() to authenticated;
+
