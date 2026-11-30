@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-11-30
+- **Paddle Webhook Deployment & Env Compatibility (`supabase/functions/paddle-webhook/index.ts`):**
+  - Deployed `paddle-webhook` Edge Function (`--no-verify-jwt --use-api`) to Supabase project `qixxtepmlubcchknzgbr`.
+  - Verified `Paddle-Signature` HMAC-SHA256 verification (`PADDLE_WEBHOOK_SECRET`) and dual env lookup (`PADDLE_PRICE_*` and `VITE_PADDLE_PRICE_*`) for all 4 catalog price IDs, plus checkout/subscription sync refinements.
 - **Paddle Catalog Pricing Alignment (`plans.ts`, `en.ts`, `es.ts`):**
   - Updated displayed pricing to match the Paddle catalog: **Growy Plus** (`$4.99/mo · $39.99/yr`) and **Growy Pro** (`$9.99/mo · $79.99/yr`), and updated the yearly toggle badge to `"Save 33%"` / `"Ahorra 33%"`.
 - **Freemium Subscription System (`Free`, `Growy Plus`, `Growy Pro` with 30-Day Trial) via Paddle Billing & Supabase:**

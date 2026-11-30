@@ -302,3 +302,4 @@ export function UpgradeModal() {
     document.body
   );
 }
+
