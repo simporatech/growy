@@ -27,6 +27,7 @@ import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscrip
 import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
+import { UpgradeModal } from '../common/UpgradeModal';
 import { GrowyIntelligenceView } from '../intelligence/GrowyIntelligenceView';
 import { LoansView } from '../loans/LoansView';
 import { OverviewView } from '../overview/OverviewView';
@@ -867,6 +868,8 @@ export function AppShell() {
           onViewTransactions={() => setActiveTab('transactions')}
           onDismiss={() => setAutoBillingResult(null)}
         />
+
+        <UpgradeModal />
       </div>
     </MotionConfig>
   );

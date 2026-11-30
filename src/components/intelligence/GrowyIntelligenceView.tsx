@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
   analyzeFinancialIntent,
@@ -24,6 +25,7 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
   const { user } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { locale, t } = useLanguage();
+  const { limits, usage, consumeAiQuestion, openUpgradeModal } = useSubscription();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [followUpIds, setFollowUpIds] = useState<IntelligenceIntentId[]>([]);
@@ -100,8 +102,19 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
   }, [streamingMsgId]);
 
   const handleSelectPrompt = useCallback(
-    (intentId: IntelligenceIntentId) => {
+    async (intentId: IntelligenceIntentId) => {
       if (!user) return;
+      const quota = await consumeAiQuestion();
+      if (!quota.allowed) {
+        openUpgradeModal(
+          t('billing.limit.ai').replace(
+            '{max}',
+            String(quota.limit ?? limits.maxAiQuestionsPerMonth)
+          )
+        );
+        return;
+      }
+
       // Finish any in-flight stream immediately
       clearTimers();
       setThinkingMsgId(null);
@@ -214,14 +227,29 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={initWelcome}
-          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-all"
-        >
-          <RotateCcw className="h-4 w-4 text-dynamic-accent" />
-          <span className="hidden sm:inline">{t('intelligence.newChat')}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => openUpgradeModal()}
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-dynamic-accent/40 bg-dynamic-accent-subtle px-3 text-xs font-semibold text-dynamic-accent tabular-nums hover:bg-dynamic-accent-soft transition-colors"
+            title={t('billing.usageAi')}
+          >
+            <span>
+              {Number.isFinite(limits.maxAiQuestionsPerMonth)
+                ? `${Math.max(0, limits.maxAiQuestionsPerMonth - usage.aiQuestions)}/${limits.maxAiQuestionsPerMonth}`
+                : '∞'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={initWelcome}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-all"
+          >
+            <RotateCcw className="h-4 w-4 text-dynamic-accent" />
+            <span className="hidden sm:inline">{t('intelligence.newChat')}</span>
+          </button>
+        </div>
       </header>
 
       {/* Scrollable Message Feed */}

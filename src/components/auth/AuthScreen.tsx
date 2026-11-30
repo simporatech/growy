@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
@@ -45,6 +46,7 @@ export function AuthScreen() {
   const [shakeCount, setShakeCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoSrc, setLogoSrc] = useState('/assets/brand/growy-logo.svg');
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | 'refund' | null>(null);
 
   const triggerError = (message: string) => {
     setNotice(null);
@@ -434,8 +436,31 @@ export function AuthScreen() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.25, duration: 0.4 }}
-          className="relative z-10 mt-8 text-center"
+          className="relative z-10 mt-8 text-center space-y-2.5"
         >
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#A3A3A3]">
+            <button
+              type="button"
+              onClick={() => setLegalModal('terms')}
+              className="hover:text-white transition-colors py-1"
+            >
+              {t('legal.terms')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal('privacy')}
+              className="hover:text-white transition-colors py-1"
+            >
+              {t('legal.privacy')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal('refund')}
+              className="hover:text-white transition-colors py-1"
+            >
+              {t('legal.refund')}
+            </button>
+          </div>
           <p className="text-xs tracking-wide text-[#A3A3A3]/80">
             {t('brand.poweredBy')}{' '}
             <span className="font-display font-semibold tracking-wider text-white/90">
@@ -443,6 +468,52 @@ export function AuthScreen() {
             </span>
           </p>
         </motion.footer>
+
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <AnimatePresence>
+              {legalModal && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={() => setLegalModal(null)}
+                  className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-md"
+                >
+                  <motion.div
+                    role="dialog"
+                    aria-modal="true"
+                    initial={{ opacity: 0, scale: 0.96, y: 24 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, y: 24 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="glass-card w-full sm:max-w-md max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-6 pt-3 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
+                  >
+                    <div className="sm:hidden mx-auto h-1.5 w-10 rounded-full bg-white/20" />
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-display text-lg font-semibold text-white">
+                        {t(`legal.${legalModal}` as const)}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setLegalModal(null)}
+                        aria-label="Close"
+                        className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white transition-colors"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                    <p className="text-sm leading-relaxed text-[#D1D1D6]">
+                      {t(`legal.${legalModal}Body` as const)}
+                    </p>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
       </div>
     </MotionConfig>
   );

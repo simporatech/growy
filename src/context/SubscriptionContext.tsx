@@ -1,0 +1,302 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  BillingCycle,
+  getLimitForResource,
+  getPlanLimits,
+  PlanLimits,
+  PlanResource,
+  PlanTier,
+  SubscriptionStatus,
+} from '../config/plans';
+import { useAuth } from './AuthContext';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { formatDateYYYYMMDD } from '../utils/localeDetection';
+import { setOnPaddleCheckoutCompleted } from '../utils/paddle';
+
+interface UserSubscriptionRow {
+  user_id: string;
+  plan_tier: PlanTier;
+  billing_cycle: BillingCycle | null;
+  status: SubscriptionStatus;
+  paddle_customer_id: string | null;
+  paddle_subscription_id: string | null;
+  paddle_price_id: string | null;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+  ai_questions_used: number;
+  ai_questions_reset_at: string;
+}
+
+export interface PlanUsage {
+  accounts: number;
+  monthlyTransactions: number;
+  budgets: number;
+  goals: number;
+  recurring: number;
+  loans: number;
+  aiQuestions: number;
+}
+
+interface SubscriptionContextValue {
+  tier: PlanTier;
+  rawTier: PlanTier;
+  status: SubscriptionStatus;
+  billingCycle: BillingCycle | null;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  limits: PlanLimits;
+  usage: PlanUsage;
+  isLoading: boolean;
+  canCreate: (resource: PlanResource) => boolean;
+  consumeAiQuestion: () => Promise<{ allowed: boolean; used: number; limit: number | null }>;
+  upgradeModalOpen: boolean;
+  upgradeReason: string | null;
+  openUpgradeModal: (reason?: string) => void;
+  closeUpgradeModal: () => void;
+  refreshSubscription: () => Promise<void>;
+}
+
+const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
+
+const LOCAL_AI_QUOTA_PREFIX = 'growy_ai_quota_v1_';
+
+function readLocalAiQuota(userId: string): { monthKey: string; used: number } {
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  try {
+    const raw = localStorage.getItem(`${LOCAL_AI_QUOTA_PREFIX}${userId}`);
+    if (!raw) return { monthKey, used: 0 };
+    const parsed = JSON.parse(raw) as { monthKey?: string; used?: number };
+    if (parsed.monthKey === monthKey && typeof parsed.used === 'number') {
+      return { monthKey, used: parsed.used };
+    }
+    return { monthKey, used: 0 };
+  } catch {
+    return { monthKey, used: 0 };
+  }
+}
+
+function writeLocalAiQuota(userId: string, monthKey: string, used: number): void {
+  try {
+    localStorage.setItem(`${LOCAL_AI_QUOTA_PREFIX}${userId}`, JSON.stringify({ monthKey, used }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const [row, setRow] = useState<UserSubscriptionRow | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [localAiUsed, setLocalAiUsed] = useState(0);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
+
+  const refreshSubscription = useCallback(async () => {
+    if (!user?.id) {
+      setRow(null);
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      setLocalAiUsed(readLocalAiQuota(user.id).used);
+      setRow(null);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_subscriptions')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle<UserSubscriptionRow>();
+
+      if (!error && data) {
+        setRow(data);
+      } else {
+        setRow(null);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void refreshSubscription();
+  }, [refreshSubscription]);
+
+  useEffect(() => {
+    setOnPaddleCheckoutCompleted(() => {
+      // Poll briefly after Paddle checkout completes so webhook upsert is reflected
+      void refreshSubscription();
+      window.setTimeout(() => void refreshSubscription(), 1800);
+      window.setTimeout(() => void refreshSubscription(), 4000);
+      setUpgradeModalOpen(false);
+      setUpgradeReason(null);
+    });
+    return () => setOnPaddleCheckoutCompleted(null);
+  }, [refreshSubscription]);
+
+  const rawTier: PlanTier = row?.plan_tier ?? 'free';
+  const status: SubscriptionStatus = row?.status ?? 'active';
+  const isEntitled = status === 'active' || status === 'trialing';
+  const tier: PlanTier = isEntitled ? rawTier : 'free';
+  const limits = useMemo(() => getPlanLimits(tier), [tier]);
+
+  const aiQuestionsUsed = useMemo(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      return localAiUsed;
+    }
+    if (!row) return 0;
+    const resetMs = Date.parse(row.ai_questions_reset_at) || 0;
+    if (resetMs > 0 && Date.now() >= resetMs) return 0;
+    return row.ai_questions_used ?? 0;
+  }, [row, localAiUsed]);
+
+  const usage: PlanUsage = useMemo(() => {
+    if (!user) {
+      return {
+        accounts: 0,
+        monthlyTransactions: 0,
+        budgets: 0,
+        goals: 0,
+        recurring: 0,
+        loans: 0,
+        aiQuestions: 0,
+      };
+    }
+
+    const currentMonthPrefix = formatDateYYYYMMDD(new Date(), user.preferences.timezone).slice(0, 7);
+    const monthlyTransactions = user.data.transactions.filter((tx) =>
+      tx.date.startsWith(currentMonthPrefix)
+    ).length;
+
+    const budgets = user.data.budgets.filter((b) => b.kind === 'expense').length;
+    const goals = user.data.budgets.filter((b) => b.kind === 'income').length;
+    const recurring = user.data.subscriptions.filter((s) => s.isActive).length;
+    const loans = (user.data.loans ?? []).filter((l) => l.paidAmount < l.principalAmount).length;
+
+    return {
+      accounts: user.data.accounts.length,
+      monthlyTransactions,
+      budgets,
+      goals,
+      recurring,
+      loans,
+      aiQuestions: aiQuestionsUsed,
+    };
+  }, [user, aiQuestionsUsed]);
+
+  const canCreate = useCallback(
+    (resource: PlanResource): boolean => {
+      const limit = getLimitForResource(tier, resource);
+      if (!Number.isFinite(limit)) return true;
+      if (limit <= 0) return false;
+
+      switch (resource) {
+        case 'accounts':
+          return usage.accounts < limit;
+        case 'monthlyTransactions':
+          return usage.monthlyTransactions < limit;
+        case 'budgets':
+          return usage.budgets < limit;
+        case 'goals':
+          return usage.goals < limit;
+        case 'recurring':
+          return usage.recurring < limit;
+        case 'loans':
+          return usage.loans < limit;
+        case 'aiQuestions':
+          return usage.aiQuestions < limit;
+        case 'devices':
+          return true;
+      }
+    },
+    [tier, usage]
+  );
+
+  const consumeAiQuestion = useCallback(async (): Promise<{
+    allowed: boolean;
+    used: number;
+    limit: number | null;
+  }> => {
+    const limitVal = Number.isFinite(limits.maxAiQuestionsPerMonth)
+      ? limits.maxAiQuestionsPerMonth
+      : null;
+
+    if (!user?.id) {
+      return { allowed: false, used: 0, limit: limitVal };
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      const current = readLocalAiQuota(user.id);
+      if (limitVal !== null && current.used >= limitVal) {
+        setLocalAiUsed(current.used);
+        return { allowed: false, used: current.used, limit: limitVal };
+      }
+      const nextUsed = current.used + 1;
+      writeLocalAiQuota(user.id, current.monthKey, nextUsed);
+      setLocalAiUsed(nextUsed);
+      return { allowed: true, used: nextUsed, limit: limitVal };
+    }
+
+    const { data, error } = await supabase.rpc('increment_ai_usage');
+    if (error || !data) {
+      // Fallback if RPC not yet deployed
+      const allowed = limitVal === null || aiQuestionsUsed < limitVal;
+      return { allowed, used: aiQuestionsUsed, limit: limitVal };
+    }
+
+    const parsed = data as { allowed: boolean; used: number; limit: number | null };
+    setRow((prev) =>
+      prev
+        ? { ...prev, ai_questions_used: parsed.used }
+        : prev
+    );
+    return parsed;
+  }, [user?.id, limits.maxAiQuestionsPerMonth, aiQuestionsUsed]);
+
+  const openUpgradeModal = useCallback((reason?: string) => {
+    setUpgradeReason(reason ?? null);
+    setUpgradeModalOpen(true);
+  }, []);
+
+  const closeUpgradeModal = useCallback(() => {
+    setUpgradeModalOpen(false);
+    setUpgradeReason(null);
+  }, []);
+
+  return (
+    <SubscriptionContext.Provider
+      value={{
+        tier,
+        rawTier,
+        status,
+        billingCycle: row?.billing_cycle ?? null,
+        trialEndsAt: row?.trial_ends_at ?? null,
+        currentPeriodEnd: row?.current_period_end ?? null,
+        limits,
+        usage,
+        isLoading,
+        canCreate,
+        consumeAiQuestion,
+        upgradeModalOpen,
+        upgradeReason,
+        openUpgradeModal,
+        closeUpgradeModal,
+        refreshSubscription,
+      }}
+    >
+      {children}
+    </SubscriptionContext.Provider>
+  );
+}
+
+export function useSubscription(): SubscriptionContextValue {
+  const ctx = useContext(SubscriptionContext);
+  if (!ctx) {
+    throw new Error('useSubscription must be used within a SubscriptionProvider');
+  }
+  return ctx;
+}

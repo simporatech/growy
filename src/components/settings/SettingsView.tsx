@@ -6,6 +6,7 @@ import {
   Archive,
   Check,
   ChevronRight,
+  Crown,
   Download,
   Globe,
   LogOut,
@@ -14,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Smartphone,
+  Sparkles,
   Tablet,
   Trash2,
   Upload,
@@ -22,10 +24,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
-import { MAX_ACTIVE_DEVICES, UserDeviceSession } from '../../utils/deviceSession';
+import { UserDeviceSession } from '../../utils/deviceSession';
 import { formatRelativeActive } from '../auth/DeviceLimitModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { GlassColorPicker } from './GlassColorPicker';
@@ -68,6 +71,7 @@ export function SettingsView() {
   const { currency, setCurrency, getRateFor, lastUpdated, isRefreshing, rateError, refreshRates } =
     useCurrency();
   const { locale, setLocale, t } = useLanguage();
+  const { tier, status, trialEndsAt, limits, usage, openUpgradeModal } = useSubscription();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
@@ -526,6 +530,99 @@ export function SettingsView() {
           </AnimatePresence>
         </motion.section>
 
+        {/* Current Plan & Usage Card */}
+        <motion.section
+          variants={CARD_VARIANTS}
+          className="glass-card relative z-10 p-6 sm:p-7 lg:col-span-2 space-y-5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border">
+                <Crown className="text-dynamic-accent h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-display text-lg font-semibold text-white">
+                    {t('billing.currentPlanTitle')}
+                  </h2>
+                  <span className="rounded-full border border-dynamic-accent bg-dynamic-accent-subtle px-2.5 py-0.5 text-xs font-semibold text-dynamic-accent">
+                    {t(`billing.plan.${tier}` as const)}
+                  </span>
+                  {status === 'trialing' && trialEndsAt && (
+                    <span className="rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 py-0.5 text-xs font-medium text-white tabular-nums">
+                      {t('billing.trialDaysLeft').replace(
+                        '{n}',
+                        String(
+                          Math.max(
+                            1,
+                            Math.ceil((Date.parse(trialEndsAt) - Date.now()) / 86400000)
+                          )
+                        )
+                      )}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-[#B8B8BE] leading-relaxed">
+                  {t('billing.currentPlanSubtitle')}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openUpgradeModal()}
+              style={tier === 'pro' ? undefined : { color: 'var(--accent-foreground)' }}
+              className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98] transition-all ${
+                tier === 'pro'
+                  ? 'border border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                  : 'bg-dynamic-accent hover:opacity-90'
+              }`}
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>{tier === 'pro' ? t('billing.managePlan') : t('billing.upgradeCta')}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {[
+              { label: t('nav.accounts'), used: usage.accounts, max: limits.maxAccounts },
+              {
+                label: t('billing.usageMonthlyTx'),
+                used: usage.monthlyTransactions,
+                max: limits.maxMonthlyTransactions,
+              },
+              { label: t('budgets.expenseTab'), used: usage.budgets, max: limits.maxBudgets },
+              { label: t('budgets.incomeTab'), used: usage.goals, max: limits.maxGoals },
+              { label: t('billing.usageAi'), used: usage.aiQuestions, max: limits.maxAiQuestionsPerMonth },
+            ].map((meter) => {
+              const isUnlimited = !Number.isFinite(meter.max);
+              const pct = isUnlimited ? 0 : Math.min(100, Math.round((meter.used / Math.max(1, meter.max)) * 100));
+              const isNear = !isUnlimited && pct >= 85;
+              return (
+                <div
+                  key={meter.label}
+                  className="rounded-2xl border border-white/[0.08] bg-black/25 p-3.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate text-[#B8B8BE]">{meter.label}</span>
+                    <span className="font-display font-semibold text-white tabular-nums shrink-0">
+                      {meter.used} / {isUnlimited ? '∞' : meter.max}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        isNear ? 'bg-coral' : 'bg-dynamic-accent'
+                      }`}
+                      style={{ width: isUnlimited ? '100%' : `${pct}%`, opacity: isUnlimited ? 0.35 : 1 }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </motion.section>
+
         {/* Active Devices & Session Management Card */}
         {isSupabaseConfigured && (
           <motion.section
@@ -543,7 +640,7 @@ export function SettingsView() {
                       {t('devices.title')}
                     </h2>
                     <span className="rounded-full border border-dynamic-accent bg-dynamic-accent-subtle px-2.5 py-0.5 text-xs font-semibold text-dynamic-accent tabular-nums">
-                      {deviceSessions.length} / {MAX_ACTIVE_DEVICES}
+                      {deviceSessions.length} / {limits.maxDevices}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-[#B8B8BE] leading-relaxed">

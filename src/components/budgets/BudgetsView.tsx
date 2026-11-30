@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
@@ -121,6 +122,23 @@ export function BudgetsView() {
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
+  const { canCreate, limits, openUpgradeModal } = useSubscription();
+
+  const openCreateCategoryModal = () => {
+    const resource = activeKind === 'expense' ? 'budgets' : 'goals';
+    if (!canCreate(resource)) {
+      const max = resource === 'budgets' ? limits.maxBudgets : limits.maxGoals;
+      openUpgradeModal(
+        t(resource === 'budgets' ? 'billing.limit.budgets' : 'billing.limit.goals').replace(
+          '{max}',
+          String(max)
+        )
+      );
+      return;
+    }
+    setEditingCategory(null);
+    setModalOpen(true);
+  };
 
   const savedBudgetFilters = user?.preferences.viewFilters?.budgets;
   const [activeKind, setActiveKind] = useState<CategoryKind>(
@@ -469,10 +487,7 @@ export function BudgetsView() {
 
             <button
               type="button"
-              onClick={() => {
-                setEditingCategory(null);
-                setModalOpen(true);
-              }}
+              onClick={openCreateCategoryModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
             >
@@ -719,10 +734,7 @@ export function BudgetsView() {
             </p>
             <button
               type="button"
-              onClick={() => {
-                setEditingCategory(null);
-                setModalOpen(true);
-              }}
+              onClick={openCreateCategoryModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
             >

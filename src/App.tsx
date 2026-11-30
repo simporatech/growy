@@ -1,6 +1,7 @@
 import React from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CurrencyProvider } from './context/CurrencyContext';
+import { SubscriptionProvider } from './context/SubscriptionContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { AuthScreen } from './components/auth/AuthScreen';
@@ -79,7 +80,9 @@ export function App() {
         <LanguageProvider>
           <ThemeProvider>
             <CurrencyProvider>
-              <AppContent />
+              <SubscriptionProvider>
+                <AppContent />
+              </SubscriptionProvider>
             </CurrencyProvider>
           </ThemeProvider>
         </LanguageProvider>

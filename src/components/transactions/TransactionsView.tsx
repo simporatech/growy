@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
@@ -134,6 +135,18 @@ export function TransactionsView({
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { locale, t } = useLanguage();
+  const { canCreate, limits, openUpgradeModal } = useSubscription();
+
+  const openCreateTxModal = () => {
+    if (!canCreate('monthlyTransactions')) {
+      openUpgradeModal(
+        t('billing.limit.transactions').replace('{max}', String(limits.maxMonthlyTransactions))
+      );
+      return;
+    }
+    setEditingTx(null);
+    setModalOpen(true);
+  };
 
   const savedTxFilters = user?.preferences.viewFilters?.transactions;
   const [searchQuery, setSearchQuery] = useState(savedTxFilters?.search ?? '');
@@ -546,10 +559,7 @@ export function TransactionsView({
 
             <button
               type="button"
-              onClick={() => {
-                setEditingTx(null);
-                setModalOpen(true);
-              }}
+              onClick={openCreateTxModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
             >

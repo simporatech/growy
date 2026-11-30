@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, Monitor, ShieldAlert, Smartphone, Tablet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { MAX_ACTIVE_DEVICES, UserDeviceSession } from '../../utils/deviceSession';
+import { UserDeviceSession } from '../../utils/deviceSession';
 
 function DeviceTypeIcon({ type }: { type: UserDeviceSession['device_type'] }) {
   if (type === 'mobile') return <Smartphone className="h-5 w-5 text-dynamic-accent" />;
@@ -69,11 +69,11 @@ export function DeviceLimitModal() {
                       {t('devices.limitTitle')}
                     </h2>
                     <span className="rounded-full border border-coral/35 bg-coral/15 px-2.5 py-0.5 text-xs font-semibold text-coral tabular-nums">
-                      {deviceLimitState.sessions.length} / {MAX_ACTIVE_DEVICES}
+                      {deviceLimitState.sessions.length} / {deviceLimitState.maxDevices}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-[#B8B8BE] leading-relaxed">
-                    {t('devices.limitSubtitle')}
+                    {t('devices.limitSubtitle').replace('{n}', String(deviceLimitState.maxDevices))}
                   </p>
                 </div>
               </div>
@@ -146,3 +146,4 @@ export function DeviceLimitModal() {
     document.body
   );
 }
+

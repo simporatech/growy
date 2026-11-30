@@ -117,3 +117,95 @@ create policy "Users can delete their own sessions"
   to authenticated
   using (auth.uid() = user_id);
 
+-- Freemium Subscriptions & AI Quota Tracking (Paddle Billing + Supabase)
+create table if not exists public.user_subscriptions (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  plan_tier text not null default 'free' check (plan_tier in ('free', 'plus', 'pro')),
+  billing_cycle text check (billing_cycle in ('monthly', 'yearly')),
+  status text not null default 'active' check (status in ('active', 'trialing', 'past_due', 'canceled', 'paused')),
+  paddle_customer_id text,
+  paddle_subscription_id text unique,
+  paddle_price_id text,
+  trial_ends_at timestamptz,
+  current_period_end timestamptz,
+  ai_questions_used integer not null default 0,
+  ai_questions_reset_at timestamptz not null default date_trunc('month', now()) + interval '1 month',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_subscriptions enable row level security;
+
+-- Read-only for authenticated users; mutations happen strictly via service_role webhook or SECURITY DEFINER RPC
+drop policy if exists "Users can view their own subscription" on public.user_subscriptions;
+create policy "Users can view their own subscription"
+  on public.user_subscriptions
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+-- Automatic updated_at trigger for user_subscriptions
+drop trigger if exists on_user_subscription_updated on public.user_subscriptions;
+create trigger on_user_subscription_updated
+  before update on public.user_subscriptions
+  for each row
+  execute function public.handle_user_vault_updated_at();
+
+-- Secure AI Usage Quota RPC (resets monthly, enforces tier limit, increments atomically)
+create or replace function public.increment_ai_usage()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_sub public.user_subscriptions%rowtype;
+  v_limit integer;
+  v_used integer;
+begin
+  if v_uid is null then
+    return jsonb_build_object('allowed', false, 'used', 0, 'limit', 5);
+  end if;
+
+  insert into public.user_subscriptions (user_id)
+  values (v_uid)
+  on conflict (user_id) do nothing;
+
+  select * into v_sub
+  from public.user_subscriptions
+  where user_id = v_uid
+  for update;
+
+  if now() >= v_sub.ai_questions_reset_at then
+    update public.user_subscriptions
+    set ai_questions_used = 0,
+        ai_questions_reset_at = date_trunc('month', now()) + interval '1 month'
+    where user_id = v_uid
+    returning * into v_sub;
+  end if;
+
+  if v_sub.plan_tier = 'pro' and v_sub.status in ('active', 'trialing') then
+    v_limit := null;
+  elsif v_sub.plan_tier = 'plus' and v_sub.status in ('active', 'trialing') then
+    v_limit := 50;
+  else
+    v_limit := 5;
+  end if;
+
+  v_used := coalesce(v_sub.ai_questions_used, 0);
+
+  if v_limit is not null and v_used >= v_limit then
+    return jsonb_build_object('allowed', false, 'used', v_used, 'limit', v_limit);
+  end if;
+
+  update public.user_subscriptions
+  set ai_questions_used = v_used + 1
+  where user_id = v_uid;
+
+  return jsonb_build_object('allowed', true, 'used', v_used + 1, 'limit', v_limit);
+end;
+$$;
+
+revoke all on function public.increment_ai_usage() from public;
+grant execute on function public.increment_ai_usage() to authenticated;
+

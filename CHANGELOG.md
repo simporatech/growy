@@ -3,6 +3,11 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-11-30
+- **Freemium Subscription System (`Free`, `Growy Plus`, `Growy Pro` with 30-Day Trial) via Paddle Billing & Supabase:**
+  - Added `public.user_subscriptions` table (read-only client RLS + `service_role` webhook mutations) and `public.increment_ai_usage()` `SECURITY DEFINER` RPC to `supabase/schema.sql`.
+  - Created `src/config/plans.ts` (`Free`, `Plus` `$3.99/mo · $31.99/yr`, `Pro` `$6.99/mo · $55.99/yr` with 30-day free trial) and `src/context/SubscriptionContext.tsx`, and synced `maxDevices` (`1` Free / `3` Plus / `5` Pro) in `src/utils/deviceSession.ts`.
+  - Installed `@paddle/paddle-js`, built `src/utils/paddle.ts`, `src/components/common/UpgradeModal.tsx` (Monthly/Yearly toggle + comparison cards + Paddle Checkout overlay), and `supabase/functions/paddle-webhook/index.ts` (HMAC-SHA256 `Paddle-Signature` verification).
+  - Added **Current Plan & Usage** meters in `SettingsView.tsx`, enforced tier paywalls across Accounts, Transactions, Budgets, Goals, Recurring, Loans, and Growy Intelligence, and added **Terms of Service**, **Privacy Policy**, and **Refund Policy** modals to `AuthScreen.tsx` + `.env.example` Paddle keys.
 - **Active Devices & Session Management (Max 5 Devices + Remote Sign-Out):**
   - Added idempotent `public.user_sessions` table and strict per-user RLS policies to `supabase/schema.sql`.
   - Built `src/utils/deviceSession.ts` for persistent `growy_device_id` fingerprinting, user-agent OS/browser/device-type detection, `5`-device limit checks, remote revocation verification, and `signOut({ scope: 'others' })`.

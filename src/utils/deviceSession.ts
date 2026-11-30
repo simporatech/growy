@@ -1,3 +1,4 @@
+import { getPlanLimits, PlanTier } from '../config/plans';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export type DeviceType = 'mobile' | 'tablet' | 'desktop';
@@ -125,14 +126,34 @@ export async function fetchUserSessions(userId: string): Promise<UserDeviceSessi
   return data as UserDeviceSession[];
 }
 
+export async function fetchEffectiveMaxDevices(userId: string): Promise<number> {
+  if (!isSupabaseConfigured || !supabase) {
+    return getPlanLimits('free').maxDevices;
+  }
+  const { data, error } = await supabase
+    .from('user_subscriptions')
+    .select('plan_tier, status')
+    .eq('user_id', userId)
+    .maybeSingle<{ plan_tier: PlanTier; status: string }>();
+
+  if (error || !data) {
+    return getPlanLimits('free').maxDevices;
+  }
+  const activeTier: PlanTier =
+    data.status === 'active' || data.status === 'trialing' ? data.plan_tier : 'free';
+  return getPlanLimits(activeTier).maxDevices;
+}
+
 export async function registerOrTouchDeviceSession(userId: string): Promise<{
   allowed: boolean;
   sessions: UserDeviceSession[];
+  maxDevices: number;
 }> {
   if (!isSupabaseConfigured || !supabase) {
-    return { allowed: true, sessions: [] };
+    return { allowed: true, sessions: [], maxDevices: getPlanLimits('free').maxDevices };
   }
 
+  const maxDevices = await fetchEffectiveMaxDevices(userId);
   const meta = parseDeviceMetadata();
   const { data: existingRows, error: fetchError } = await supabase
     .from('user_sessions')
@@ -142,7 +163,7 @@ export async function registerOrTouchDeviceSession(userId: string): Promise<{
 
   // Fail-open if offline or table is unavailable so local-first still works
   if (fetchError || !existingRows) {
-    return { allowed: true, sessions: [] };
+    return { allowed: true, sessions: [], maxDevices };
   }
 
   const sessions = existingRows as UserDeviceSession[];
@@ -150,6 +171,8 @@ export async function registerOrTouchDeviceSession(userId: string): Promise<{
   const currentRow = sessions.find((s) => s.device_id === meta.deviceId);
 
   if (currentRow) {
+    // Even on existing device, if user downgraded and has > maxDevices, enforce when > maxDevices?
+    // Keep existing device allowed if within limit or already registered; only block new devices >= maxDevices.
     await supabase
       .from('user_sessions')
       .update({
@@ -177,11 +200,11 @@ export async function registerOrTouchDeviceSession(userId: string): Promise<{
       )
       .sort((a, b) => Date.parse(b.last_active_at) - Date.parse(a.last_active_at));
 
-    return { allowed: true, sessions: updated };
+    return { allowed: true, sessions: updated, maxDevices };
   }
 
-  if (sessions.length >= MAX_ACTIVE_DEVICES) {
-    return { allowed: false, sessions };
+  if (sessions.length >= maxDevices) {
+    return { allowed: false, sessions, maxDevices };
   }
 
   const { data: inserted, error: insertError } = await supabase
@@ -202,12 +225,13 @@ export async function registerOrTouchDeviceSession(userId: string): Promise<{
     .maybeSingle<UserDeviceSession>();
 
   if (insertError) {
-    return { allowed: true, sessions };
+    return { allowed: true, sessions, maxDevices };
   }
 
   return {
     allowed: true,
     sessions: inserted ? [inserted, ...sessions] : sessions,
+    maxDevices,
   };
 }
 
@@ -261,3 +285,4 @@ export async function revokeOtherDeviceSessions(userId: string): Promise<void> {
   if (error) throw error;
   await supabase.auth.signOut({ scope: 'others' });
 }
+

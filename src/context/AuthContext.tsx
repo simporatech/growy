@@ -128,6 +128,7 @@ interface AuthContextValue {
     userId: string;
     profile: UserProfile;
     sessions: UserDeviceSession[];
+    maxDevices: number;
   } | null;
   remoteRevokedNotice: boolean;
   clearRemoteRevokedNotice: () => void;
@@ -257,6 +258,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     userId: string;
     profile: UserProfile;
     sessions: UserDeviceSession[];
+    maxDevices: number;
   } | null>(null);
   const [remoteRevokedNotice, setRemoteRevokedNotice] = useState(false);
 
@@ -444,6 +446,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             userId: profile.id,
             profile,
             sessions: reg.sessions,
+            maxDevices: reg.maxDevices,
           });
           return;
         }
@@ -594,6 +597,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             userId: profile.id,
             profile,
             sessions: reg.sessions,
+            maxDevices: reg.maxDevices,
           });
           return;
         }
@@ -1462,7 +1466,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await revokeDeviceSession(userId, deviceId);
       const reg = await registerOrTouchDeviceSession(userId);
       if (!reg.allowed) {
-        setDeviceLimitState({ userId, profile, sessions: reg.sessions });
+        setDeviceLimitState({ userId, profile, sessions: reg.sessions, maxDevices: reg.maxDevices });
         return;
       }
       setDeviceLimitState(null);

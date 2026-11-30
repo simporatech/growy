@@ -14,6 +14,7 @@ import {
   Filter,
   Landmark,
   Layers,
+  Lock,
   Plus,
   Repeat,
   Search,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
@@ -133,6 +135,23 @@ export function SubscriptionsView({
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
+  const { canCreate, limits, openUpgradeModal } = useSubscription();
+  const isRecurringLocked = limits.maxRecurring === 0;
+
+  const openCreateSubModal = () => {
+    if (isRecurringLocked) {
+      openUpgradeModal(t('billing.limit.recurringLocked'));
+      return;
+    }
+    if (!canCreate('recurring')) {
+      openUpgradeModal(
+        t('billing.limit.recurring').replace('{max}', String(limits.maxRecurring))
+      );
+      return;
+    }
+    setEditingSub(null);
+    setModalOpen(true);
+  };
 
   const savedFilters = user?.preferences.viewFilters?.subscriptions;
   const [searchQuery, setSearchQuery] = useState(savedFilters?.search ?? '');
@@ -512,14 +531,15 @@ export function SubscriptionsView({
 
             <button
               type="button"
-              onClick={() => {
-                setEditingSub(null);
-                setModalOpen(true);
-              }}
+              onClick={openCreateSubModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
             >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
+              {isRecurringLocked ? (
+                <Lock className="h-4 w-4 stroke-[2.2]" />
+              ) : (
+                <Plus className="h-4 w-4 stroke-[2.5]" />
+              )}
               <span>{t('subs.add')}</span>
             </button>
           </div>

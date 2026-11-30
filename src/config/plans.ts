@@ -1,0 +1,120 @@
+export type PlanTier = 'free' | 'plus' | 'pro';
+export type BillingCycle = 'monthly' | 'yearly';
+export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'paused';
+
+export type PlanResource =
+  | 'accounts'
+  | 'monthlyTransactions'
+  | 'budgets'
+  | 'goals'
+  | 'recurring'
+  | 'loans'
+  | 'aiQuestions'
+  | 'devices';
+
+export interface PlanLimits {
+  maxAccounts: number;
+  maxMonthlyTransactions: number;
+  maxBudgets: number;
+  maxGoals: number;
+  maxRecurring: number;
+  maxLoans: number;
+  maxAiQuestionsPerMonth: number;
+  maxDevices: number;
+}
+
+export interface PlanDefinition {
+  tier: PlanTier;
+  monthlyPriceUsd: number;
+  yearlyPriceUsd: number;
+  trialDays: number;
+  limits: PlanLimits;
+}
+
+export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
+  free: {
+    tier: 'free',
+    monthlyPriceUsd: 0,
+    yearlyPriceUsd: 0,
+    trialDays: 0,
+    limits: {
+      maxAccounts: 4,
+      maxMonthlyTransactions: 40,
+      maxBudgets: 10,
+      maxGoals: 4,
+      maxRecurring: 0,
+      maxLoans: 0,
+      maxAiQuestionsPerMonth: 5,
+      maxDevices: 1,
+    },
+  },
+  plus: {
+    tier: 'plus',
+    monthlyPriceUsd: 3.99,
+    yearlyPriceUsd: 31.99,
+    trialDays: 0,
+    limits: {
+      maxAccounts: 8,
+      maxMonthlyTransactions: 300,
+      maxBudgets: 25,
+      maxGoals: 10,
+      maxRecurring: 8,
+      maxLoans: 5,
+      maxAiQuestionsPerMonth: 50,
+      maxDevices: 3,
+    },
+  },
+  pro: {
+    tier: 'pro',
+    monthlyPriceUsd: 6.99,
+    yearlyPriceUsd: 55.99,
+    trialDays: 30,
+    limits: {
+      maxAccounts: Infinity,
+      maxMonthlyTransactions: Infinity,
+      maxBudgets: Infinity,
+      maxGoals: Infinity,
+      maxRecurring: Infinity,
+      maxLoans: Infinity,
+      maxAiQuestionsPerMonth: Infinity,
+      maxDevices: 5,
+    },
+  },
+};
+
+export function getPlanLimits(tier: PlanTier): PlanLimits {
+  return PLAN_DEFINITIONS[tier].limits;
+}
+
+export function getLimitForResource(tier: PlanTier, resource: PlanResource): number {
+  const limits = getPlanLimits(tier);
+  switch (resource) {
+    case 'accounts':
+      return limits.maxAccounts;
+    case 'monthlyTransactions':
+      return limits.maxMonthlyTransactions;
+    case 'budgets':
+      return limits.maxBudgets;
+    case 'goals':
+      return limits.maxGoals;
+    case 'recurring':
+      return limits.maxRecurring;
+    case 'loans':
+      return limits.maxLoans;
+    case 'aiQuestions':
+      return limits.maxAiQuestionsPerMonth;
+    case 'devices':
+      return limits.maxDevices;
+  }
+}
+
+export function getPaddlePriceId(tier: 'plus' | 'pro', cycle: BillingCycle): string {
+  if (tier === 'plus') {
+    return cycle === 'yearly'
+      ? (import.meta.env.VITE_PADDLE_PRICE_PLUS_YEARLY ?? '')
+      : (import.meta.env.VITE_PADDLE_PRICE_PLUS_MONTHLY ?? '');
+  }
+  return cycle === 'yearly'
+    ? (import.meta.env.VITE_PADDLE_PRICE_PRO_YEARLY ?? '')
+    : (import.meta.env.VITE_PADDLE_PRICE_PRO_MONTHLY ?? '');
+}

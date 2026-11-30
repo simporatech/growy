@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, ShieldCheck, Sparkles, TrendingUp, Wallet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Transaction } from '../../types/finance';
 import { calculateAccountBalance, formatCurrencyAmount } from '../../utils/accountMetrics';
@@ -44,6 +45,7 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
   const { user, addTransaction, updateUserPreferences } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { locale, t } = useLanguage();
+  const { canCreate, limits, openUpgradeModal } = useSubscription();
 
   const savedOverview = user?.preferences.viewFilters?.overview;
   const [periodValue, setPeriodValue] = useState<TimePeriodValue>({
@@ -292,7 +294,18 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
 
           <button
             type="button"
-            onClick={() => setTxModalOpen(true)}
+            onClick={() => {
+              if (!canCreate('monthlyTransactions')) {
+                openUpgradeModal(
+                  t('billing.limit.transactions').replace(
+                    '{max}',
+                    String(limits.maxMonthlyTransactions)
+                  )
+                );
+                return;
+              }
+              setTxModalOpen(true);
+            }}
             style={{ color: 'var(--accent-foreground)' }}
             className="bg-dynamic-accent h-11 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
           >

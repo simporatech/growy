@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, AccountType, AccountsSortOption, SortDirection } from '../../types/finance';
@@ -129,6 +130,7 @@ export function AccountsView() {
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
+  const { canCreate, limits, openUpgradeModal } = useSubscription();
 
   const savedAccountsFilters = user?.preferences.viewFilters?.accounts;
   const [searchQuery, setSearchQuery] = useState(savedAccountsFilters?.search ?? '');
@@ -310,6 +312,12 @@ export function AccountsView() {
   );
 
   const openCreateModal = () => {
+    if (!canCreate('accounts')) {
+      openUpgradeModal(
+        t('billing.limit.accounts').replace('{max}', String(limits.maxAccounts))
+      );
+      return;
+    }
     setEditingAccount(null);
     setModalOpen(true);
   };

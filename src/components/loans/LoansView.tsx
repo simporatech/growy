@@ -16,11 +16,13 @@ import {
   Filter,
   HandCoins,
   Layers,
+  Lock,
   Plus,
   Search,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
@@ -117,6 +119,23 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { t } = useLanguage();
+  const { canCreate, limits, openUpgradeModal } = useSubscription();
+  const isLoansLocked = limits.maxLoans === 0;
+
+  const openCreateLoanModal = () => {
+    if (isLoansLocked) {
+      openUpgradeModal(t('billing.limit.loansLocked'));
+      return;
+    }
+    if (!canCreate('loans')) {
+      openUpgradeModal(
+        t('billing.limit.loans').replace('{max}', String(limits.maxLoans))
+      );
+      return;
+    }
+    setEditingLoan(null);
+    setModalOpen(true);
+  };
 
   const savedFilters = user?.preferences.viewFilters?.loans;
   const [searchQuery, setSearchQuery] = useState(savedFilters?.search ?? '');
@@ -455,14 +474,15 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
 
             <button
               type="button"
-              onClick={() => {
-                setEditingLoan(null);
-                setModalOpen(true);
-              }}
+              onClick={openCreateLoanModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
             >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
+              {isLoansLocked ? (
+                <Lock className="h-4 w-4 stroke-[2.2]" />
+              ) : (
+                <Plus className="h-4 w-4 stroke-[2.5]" />
+              )}
               <span>{t('loans.add')}</span>
             </button>
           </div>
