@@ -3,6 +3,11 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-01
+- **Bilingual Email System (EN & ES) Across Supabase Auth & Resend Transactional Emails:**
+  - Added `locale text not null default 'en' check (locale in ('en', 'es'))` and `public.set_user_locale(p_locale text)` RPC to `supabase/schema.sql` (and applied to `qixxtepmlubcchknzgbr`).
+  - Updated `AuthContext.tsx` (`signUp`) to store `locale` in `user_metadata` and `LanguageContext.tsx` to sync `locale` changes to `supabase.auth.updateUser` and `set_user_locale` RPC.
+  - Updated `supabase/templates/confirmation.html` and `supabase/templates/recovery.html` with Go template conditionals (`{{ if eq .Data.locale "es" }}`) and pushed them with universal subjects to Supabase Auth (`qixxtepmlubcchknzgbr`).
+  - Updated all 6 Resend templates in `supabase/functions/_shared/mailer.ts` plus `paddle-webhook`, `subscription-cron`, and `manage-subscription` to resolve user `locale` and send localized EN/ES emails, and redeployed all 3 functions.
 - **Paddle-Ready Public Legal Pages (`/terms`, `/privacy`, `/refund`) in EN & ES:**
   - Added public, unauthenticated-accessible routes `/terms`, `/privacy`, and `/refund` (`src/utils/legalRoute.ts`, `src/components/legal/LegalPage.tsx`, `src/data/legalContent.ts`, `src/App.tsx`) styled with Growy/SIMPORA `#333333` / `#97f2cc` branding, effective date (`December 2026`), EN/ES language toggle, and `SIMPORA Tech` contact details (`jdubon@simpora.dev`, Copán Ruinas, Honduras).
   - **Terms of Service:** Identifies Paddle.com as Merchant of Record, covers `Free`/`Plus`/`Pro`, 30-day free trial, auto-renewal, 7-day payment grace period, over-quota read-only downgrade preservation, 90-day inactivity deletion (75-day email notice), and informational disclaimer.

@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { sendCancellationScheduledEmail } from '../_shared/mailer.ts';
+import { resolveEmailLocale, sendCancellationScheduledEmail } from '../_shared/mailer.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -177,6 +177,7 @@ Deno.serve(async (req) => {
         to: user.email,
         planName: getPlanDisplayName(sub.plan_tier),
         accessEndsAt: sub.current_period_end ?? sub.trial_ends_at,
+        locale: resolveEmailLocale(sub.locale, user.user_metadata?.locale),
       });
     }
 

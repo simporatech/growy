@@ -1,14 +1,31 @@
-// Branded HTML Email Utility for Growy via Resend REST API
+// Branded Bilingual HTML Email Utility for Growy via Resend REST API
+
+export type EmailLocale = 'en' | 'es';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM_ADDRESS = 'Growy by SIMPORA <noreply@simpora.dev>';
 const APP_URL = Deno.env.get('APP_URL') ?? 'https://growy.simpora.dev';
 
-function formatFriendlyDate(iso: string | null | undefined): string {
-  if (!iso) return 'the end of your billing period';
+export function resolveEmailLocale(
+  subLocale?: string | null,
+  metaLocale?: unknown
+): EmailLocale {
+  if (subLocale === 'es' || metaLocale === 'es') return 'es';
+  return 'en';
+}
+
+function formatFriendlyDate(
+  iso: string | null | undefined,
+  locale: EmailLocale = 'en'
+): string {
+  if (!iso) {
+    return locale === 'es'
+      ? 'el final de tu período de facturación'
+      : 'the end of your billing period';
+  }
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-US', {
+  return d.toLocaleDateString(locale === 'es' ? 'es-ES' : 'en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -16,6 +33,7 @@ function formatFriendlyDate(iso: string | null | undefined): string {
 }
 
 function wrapHtmlLayout(params: {
+  locale: EmailLocale;
   preheader: string;
   badge: string;
   badgeTone?: 'mint' | 'coral' | 'amber';
@@ -42,8 +60,13 @@ function wrapHtmlLayout(params: {
         </tr>`
       : '';
 
+  const footerText =
+    params.locale === 'es'
+      ? `Inteligencia Financiera Personal<br />¿Tienes dudas? Responde o escribe a <a href="mailto:support@simpora.dev" style="color:#97f2cc;text-decoration:none;">support@simpora.dev</a>.`
+      : `Growy Personal Finance Intelligence<br />Questions? Reply or contact <a href="mailto:support@simpora.dev" style="color:#97f2cc;text-decoration:none;">support@simpora.dev</a>.`;
+
   return `<!doctype html>
-<html lang="en">
+<html lang="${params.locale}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -89,8 +112,7 @@ function wrapHtmlLayout(params: {
             ${ctaBlock}
             <tr>
               <td style="padding-top:28px;border-top:1px solid rgba(255,255,255,0.1);margin-top:28px;font-size:12px;color:#A1A1AA;line-height:1.6;">
-                <span style="font-weight:700;letter-spacing:0.12em;color:#FFFFFF;">SIMP<span style="color:#97f2cc;">O</span>RA</span> · Growy Personal Finance Intelligence<br />
-                Questions? Reply or contact <a href="mailto:support@simpora.dev" style="color:#97f2cc;text-decoration:none;">support@simpora.dev</a>.
+                <span style="font-weight:700;letter-spacing:0.12em;color:#FFFFFF;">SIMP<span style="color:#97f2cc;">O</span>RA</span> · ${footerText}
               </td>
             </tr>
           </table>
@@ -136,19 +158,52 @@ export async function sendSubscriptionConfirmedEmail(params: {
   billingCycle: string;
   isTrial: boolean;
   nextBillingDate?: string | null;
+  locale?: EmailLocale;
 }): Promise<void> {
-  const dateLabel = formatFriendlyDate(params.nextBillingDate);
-  const subject = params.isTrial
-    ? `Your 30-day ${params.planName} trial is active`
-    : `Welcome to ${params.planName}`;
+  const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+  const dateLabel = formatFriendlyDate(params.nextBillingDate, locale);
+  const cycleLabel =
+    locale === 'es'
+      ? params.billingCycle === 'yearly'
+        ? 'anual'
+        : 'mensual'
+      : params.billingCycle;
+
+  const subject =
+    locale === 'es'
+      ? params.isTrial
+        ? `Tu prueba gratis de 30 días de ${params.planName} está activa`
+        : `Bienvenido a ${params.planName}`
+      : params.isTrial
+        ? `Your 30-day ${params.planName} trial is active`
+        : `Welcome to ${params.planName}`;
 
   const html = wrapHtmlLayout({
+    locale,
     preheader: subject,
-    badge: params.isTrial ? '30-Day Free Trial Active' : 'Subscription Confirmed',
+    badge:
+      locale === 'es'
+        ? params.isTrial
+          ? 'Prueba Gratis de 30 Días Activa'
+          : 'Suscripción Confirmada'
+        : params.isTrial
+          ? '30-Day Free Trial Active'
+          : 'Subscription Confirmed',
     badgeTone: 'mint',
     title: subject,
-    bodyHtml: `
-      <p style="margin:0 0 12px;">Your <strong>${params.planName}</strong> (${params.billingCycle}) plan is now active.</p>
+    bodyHtml:
+      locale === 'es'
+        ? `
+      <p style="margin:0 0 12px;">Tu plan <strong>${params.planName}</strong> (${cycleLabel}) ya está activo.</p>
+      <p style="margin:0 0 12px;">${
+        params.isTrial
+          ? `Tu prueba gratuita termina el <strong>${dateLabel}</strong>. No se te cobrará hasta esa fecha y puedes cancelar en cualquier momento.`
+          : `Tu próxima fecha de cobro es el <strong>${dateLabel}</strong>.`
+      }</p>
+      <p style="margin:0;">Ahora cuentas con límites ampliados o ilimitados en cuentas, transacciones, presupuestos, reglas recurrentes, préstamos, Growy Intelligence y sincronización multidispositivo.</p>
+    `
+        : `
+      <p style="margin:0 0 12px;">Your <strong>${params.planName}</strong> (${cycleLabel}) plan is now active.</p>
       <p style="margin:0 0 12px;">${
         params.isTrial
           ? `Your free trial runs until <strong>${dateLabel}</strong>. You won't be charged until then, and you can cancel anytime.`
@@ -156,7 +211,7 @@ export async function sendSubscriptionConfirmedEmail(params: {
       }</p>
       <p style="margin:0;">Unlocked benefits include expanded or unlimited accounts, transactions, budgets, recurring rules, loans, Growy Intelligence insights, and multi-device sync.</p>
     `,
-    ctaLabel: 'Open Growy',
+    ctaLabel: locale === 'es' ? 'Abrir Growy' : 'Open Growy',
     ctaUrl: APP_URL,
   });
 
@@ -167,21 +222,40 @@ export async function sendCancellationScheduledEmail(params: {
   to: string;
   planName: string;
   accessEndsAt?: string | null;
+  locale?: EmailLocale;
 }): Promise<void> {
-  const dateLabel = formatFriendlyDate(params.accessEndsAt);
-  const subject = `Your ${params.planName} cancellation is scheduled`;
+  const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+  const dateLabel = formatFriendlyDate(params.accessEndsAt, locale);
+  const subject =
+    locale === 'es'
+      ? `La cancelación de tu plan ${params.planName} está programada`
+      : `Your ${params.planName} cancellation is scheduled`;
 
   const html = wrapHtmlLayout({
-    preheader: `Auto-renewal is off. You keep ${params.planName} access until ${dateLabel}.`,
-    badge: 'Cancellation Scheduled',
+    locale,
+    preheader:
+      locale === 'es'
+        ? `Renovación automática desactivada. Mantienes acceso ${params.planName} hasta el ${dateLabel}.`
+        : `Auto-renewal is off. You keep ${params.planName} access until ${dateLabel}.`,
+    badge: locale === 'es' ? 'Cancelación Programada' : 'Cancellation Scheduled',
     badgeTone: 'amber',
-    title: 'Auto-renewal has been turned off',
-    bodyHtml: `
+    title:
+      locale === 'es'
+        ? 'La renovación automática ha sido desactivada'
+        : 'Auto-renewal has been turned off',
+    bodyHtml:
+      locale === 'es'
+        ? `
+      <p style="margin:0 0 12px;">Hemos programado la cancelación de tu suscripción <strong>${params.planName}</strong>.</p>
+      <p style="margin:0 0 12px;">Seguirás disfrutando de acceso completo a <strong>${params.planName}</strong> hasta el <strong>${dateLabel}</strong>.</p>
+      <p style="margin:0;">Después de esa fecha, tu cuenta volverá de forma segura al plan Gratis. No se eliminará ningún dato: los elementos por encima del límite quedarán en solo lectura hasta que vuelvas a mejorar tu plan.</p>
+    `
+        : `
       <p style="margin:0 0 12px;">We've scheduled the cancellation of your <strong>${params.planName}</strong> subscription.</p>
       <p style="margin:0 0 12px;">You will continue to enjoy full <strong>${params.planName}</strong> access until <strong>${dateLabel}</strong>.</p>
       <p style="margin:0;">After that date, your account will safely return to the Free plan. Zero data will be deleted — any items above Free limits simply become read-only until you upgrade again.</p>
     `,
-    ctaLabel: 'Manage Subscription',
+    ctaLabel: locale === 'es' ? 'Gestionar Suscripción' : 'Manage Subscription',
     ctaUrl: APP_URL,
   });
 
@@ -194,22 +268,39 @@ export async function sendRenewalReminderEmail(params: {
   renewalDate?: string | null;
   amountLabel: string;
   isTrial: boolean;
+  locale?: EmailLocale;
 }): Promise<void> {
-  const dateLabel = formatFriendlyDate(params.renewalDate);
-  const subject = params.isTrial
-    ? `Reminder: Your ${params.planName} trial ends in 3 days`
-    : `Upcoming ${params.planName} renewal on ${dateLabel}`;
+  const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+  const dateLabel = formatFriendlyDate(params.renewalDate, locale);
+  const subject =
+    locale === 'es'
+      ? params.isTrial
+        ? `Recordatorio: Tu prueba de ${params.planName} termina en 3 días`
+        : `Próxima renovación de ${params.planName} el ${dateLabel}`
+      : params.isTrial
+        ? `Reminder: Your ${params.planName} trial ends in 3 days`
+        : `Upcoming ${params.planName} renewal on ${dateLabel}`;
 
   const html = wrapHtmlLayout({
-    preheader: `${params.planName} renews on ${dateLabel} for ${params.amountLabel}.`,
-    badge: 'Upcoming Renewal · 3 Days',
+    locale,
+    preheader:
+      locale === 'es'
+        ? `${params.planName} se renueva el ${dateLabel} por ${params.amountLabel}.`
+        : `${params.planName} renews on ${dateLabel} for ${params.amountLabel}.`,
+    badge: locale === 'es' ? 'Próxima Renovación · 3 Días' : 'Upcoming Renewal · 3 Days',
     badgeTone: 'mint',
     title: subject,
-    bodyHtml: `
+    bodyHtml:
+      locale === 'es'
+        ? `
+      <p style="margin:0 0 12px;">Este es un recordatorio amigable de que tu plan <strong>${params.planName}</strong> se renovará el <strong>${dateLabel}</strong> por <strong>${params.amountLabel}</strong>.</p>
+      <p style="margin:0;">Si deseas cambiar de plan, actualizar tu método de pago o cancelar antes de la renovación, puedes gestionarlo directamente desde Configuración en Growy.</p>
+    `
+        : `
       <p style="margin:0 0 12px;">This is a friendly reminder that your <strong>${params.planName}</strong> plan is scheduled to renew on <strong>${dateLabel}</strong> for <strong>${params.amountLabel}</strong>.</p>
       <p style="margin:0;">If you'd like to switch plans, update your payment method, or cancel before renewal, you can manage your billing directly inside Growy Settings.</p>
     `,
-    ctaLabel: 'Manage Billing in Growy',
+    ctaLabel: locale === 'es' ? 'Gestionar Facturación en Growy' : 'Manage Billing in Growy',
     ctaUrl: APP_URL,
   });
 
@@ -221,21 +312,40 @@ export async function sendPaymentFailedGraceEmail(params: {
   planName: string;
   graceEndsAt?: string | null;
   portalUrl?: string;
+  locale?: EmailLocale;
 }): Promise<void> {
-  const dateLabel = formatFriendlyDate(params.graceEndsAt);
-  const subject = `Action required: Payment failed for ${params.planName}`;
+  const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+  const dateLabel = formatFriendlyDate(params.graceEndsAt, locale);
+  const subject =
+    locale === 'es'
+      ? `Acción requerida: Falló el pago de ${params.planName}`
+      : `Action required: Payment failed for ${params.planName}`;
 
   const html = wrapHtmlLayout({
-    preheader: `Update your payment method before ${dateLabel} to keep ${params.planName}.`,
-    badge: '7-Day Grace Period',
+    locale,
+    preheader:
+      locale === 'es'
+        ? `Actualiza tu método de pago antes del ${dateLabel} para conservar ${params.planName}.`
+        : `Update your payment method before ${dateLabel} to keep ${params.planName}.`,
+    badge: locale === 'es' ? 'Período de Gracia · 7 Días' : '7-Day Grace Period',
     badgeTone: 'coral',
-    title: 'Your recent payment did not go through',
-    bodyHtml: `
+    title:
+      locale === 'es'
+        ? 'Tu pago reciente no pudo procesarse'
+        : 'Your recent payment did not go through',
+    bodyHtml:
+      locale === 'es'
+        ? `
+      <p style="margin:0 0 12px;">No pudimos procesar el último pago de renovación de tu suscripción <strong>${params.planName}</strong>.</p>
+      <p style="margin:0 0 12px;">Tu acceso continúa activo durante un <strong>período de gracia de 7 días</strong> hasta el <strong>${dateLabel}</strong>. Actualiza tu método de pago antes de esa fecha límite para evitar pasar al plan Gratis.</p>
+      <p style="margin:0;">Incluso si bajas de plan, el 100% de tus datos financieros se conserva intacto.</p>
+    `
+        : `
       <p style="margin:0 0 12px;">We couldn't process the latest renewal payment for your <strong>${params.planName}</strong> subscription.</p>
       <p style="margin:0 0 12px;">Your access remains active during a <strong>7-day grace period</strong> ending on <strong>${dateLabel}</strong>. Please update your payment method before that deadline to avoid downgrading to Free.</p>
       <p style="margin:0;">Even if downgraded, 100% of your financial data stays preserved.</p>
     `,
-    ctaLabel: 'Update Payment Method',
+    ctaLabel: locale === 'es' ? 'Actualizar Método de Pago' : 'Update Payment Method',
     ctaUrl: params.portalUrl || APP_URL,
   });
 
@@ -244,20 +354,37 @@ export async function sendPaymentFailedGraceEmail(params: {
 
 export async function sendInactivityWarningEmail(params: {
   to: string;
+  locale?: EmailLocale;
 }): Promise<void> {
-  const subject = 'Your Growy account has been inactive for 75 days';
+  const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+  const subject =
+    locale === 'es'
+      ? 'Tu cuenta de Growy lleva 75 días inactiva'
+      : 'Your Growy account has been inactive for 75 days';
 
   const html = wrapHtmlLayout({
-    preheader: 'Sign in within 15 days to keep your Growy account active.',
-    badge: 'Inactivity Notice · 15 Days Left',
+    locale,
+    preheader:
+      locale === 'es'
+        ? 'Inicia sesión dentro de 15 días para mantener activa tu cuenta de Growy.'
+        : 'Sign in within 15 days to keep your Growy account active.',
+    badge: locale === 'es' ? 'Aviso de Inactividad · 15 Días' : 'Inactivity Notice · 15 Days Left',
     badgeTone: 'amber',
-    title: 'Keep your Growy account active',
-    bodyHtml: `
+    title:
+      locale === 'es' ? 'Mantén activa tu cuenta de Growy' : 'Keep your Growy account active',
+    bodyHtml:
+      locale === 'es'
+        ? `
+      <p style="margin:0 0 12px;">Notamos que no has iniciado sesión en Growy desde hace <strong>75 días</strong>.</p>
+      <p style="margin:0 0 12px;">Según nuestra política de retención de 90 días por inactividad, las cuentas gratuitas inactivas se eliminan permanentemente tras 90 días. Si deseas conservar tu cuenta y tus datos, simplemente inicia sesión en los próximos <strong>15 días</strong>.</p>
+      <p style="margin:0;">Al iniciar sesión se reinicia tu contador de actividad de inmediato.</p>
+    `
+        : `
       <p style="margin:0 0 12px;">We noticed you haven't signed in to Growy in <strong>75 days</strong>.</p>
       <p style="margin:0 0 12px;">Under our 90-day inactivity retention policy, inactive free accounts are permanently deleted after 90 days. If you'd like to keep your account and data, simply sign in within the next <strong>15 days</strong>.</p>
       <p style="margin:0;">Signing in resets your activity timer immediately.</p>
     `,
-    ctaLabel: 'Sign In to Keep Account',
+    ctaLabel: locale === 'es' ? 'Iniciar Sesión para Conservar Cuenta' : 'Sign In to Keep Account',
     ctaUrl: APP_URL,
   });
 
@@ -266,22 +393,39 @@ export async function sendInactivityWarningEmail(params: {
 
 export async function sendAccountDeletedEmail(params: {
   to: string;
+  locale?: EmailLocale;
 }): Promise<void> {
-  const subject = 'Your inactive Growy account has been deleted';
+  const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+  const subject =
+    locale === 'es'
+      ? 'Tu cuenta inactiva de Growy ha sido eliminada'
+      : 'Your inactive Growy account has been deleted';
 
   const html = wrapHtmlLayout({
-    preheader: 'Your Growy account was permanently deleted after 90 days of inactivity.',
-    badge: 'Account Deleted',
+    locale,
+    preheader:
+      locale === 'es'
+        ? 'Tu cuenta de Growy fue eliminada permanentemente tras 90 días de inactividad.'
+        : 'Your Growy account was permanently deleted after 90 days of inactivity.',
+    badge: locale === 'es' ? 'Cuenta Eliminada' : 'Account Deleted',
     badgeTone: 'coral',
-    title: 'Account deleted due to 90 days of inactivity',
-    bodyHtml: `
+    title:
+      locale === 'es'
+        ? 'Cuenta eliminada por 90 días de inactividad'
+        : 'Account deleted due to 90 days of inactivity',
+    bodyHtml:
+      locale === 'es'
+        ? `
+      <p style="margin:0 0 12px;">Tras nuestro aviso a los 75 días y 90 días de inactividad, tu cuenta de Growy y todos los datos financieros asociados han sido eliminados permanentemente.</p>
+      <p style="margin:0;">Siempre serás bienvenido a crear una nueva cuenta cuando lo desees en Growy.</p>
+    `
+        : `
       <p style="margin:0 0 12px;">Following our 75-day notice and 90 days of inactivity, your Growy account and all associated financial data have been permanently deleted.</p>
       <p style="margin:0;">You are always welcome to create a fresh account anytime at Growy.</p>
     `,
-    ctaLabel: 'Visit Growy',
+    ctaLabel: locale === 'es' ? 'Visitar Growy' : 'Visit Growy',
     ctaUrl: APP_URL,
   });
 
   await sendResendEmail(params.to, subject, html);
 }
-

@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
+  resolveEmailLocale,
   sendCancellationScheduledEmail,
   sendPaymentFailedGraceEmail,
   sendSubscriptionConfirmedEmail,
@@ -100,7 +101,7 @@ Deno.serve(async (req) => {
 
   const { data: existingSub } = await supabase
     .from('user_subscriptions')
-    .select('is_lifetime, paddle_subscription_id, cancel_at_period_end')
+    .select('is_lifetime, paddle_subscription_id, cancel_at_period_end, locale')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -159,6 +160,7 @@ Deno.serve(async (req) => {
 
   const { data: userRes } = await supabase.auth.admin.getUserById(userId);
   const userEmail = userRes?.user?.email;
+  const emailLocale = resolveEmailLocale(existingSub?.locale, userRes?.user?.user_metadata?.locale);
   const planName = planTier === 'pro' ? 'Growy Pro' : planTier === 'plus' ? 'Growy Plus' : 'Growy Free';
 
   if (userEmail) {
@@ -169,12 +171,14 @@ Deno.serve(async (req) => {
         billingCycle: billingCycle ?? 'monthly',
         isTrial: rawStatus === 'trialing',
         nextBillingDate: data.current_billing_period?.ends_at ?? null,
+        locale: emailLocale,
       });
     } else if (isPastDue && gracePeriodEndsAt) {
       await sendPaymentFailedGraceEmail({
         to: userEmail,
         planName,
         graceEndsAt: gracePeriodEndsAt,
+        locale: emailLocale,
       });
     } else if (
       isCanceled ||
@@ -186,6 +190,7 @@ Deno.serve(async (req) => {
         to: userEmail,
         planName,
         accessEndsAt: data.current_billing_period?.ends_at ?? new Date().toISOString(),
+        locale: emailLocale,
       });
     }
   }

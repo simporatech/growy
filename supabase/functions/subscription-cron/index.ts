@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
+  resolveEmailLocale,
   sendAccountDeletedEmail,
   sendCancellationScheduledEmail,
   sendInactivityWarningEmail,
@@ -81,6 +82,7 @@ Deno.serve(async (req) => {
         renewalDate: sub.current_period_end,
         amountLabel: getPriceLabel(sub.plan_tier, sub.billing_cycle),
         isTrial: sub.status === 'trialing',
+        locale: resolveEmailLocale(sub.locale, userRes?.user?.user_metadata?.locale),
       });
       await supabaseAdmin
         .from('user_subscriptions')
@@ -118,6 +120,7 @@ Deno.serve(async (req) => {
         to: email,
         planName: getPlanLabel(sub.plan_tier),
         accessEndsAt: nowIso,
+        locale: resolveEmailLocale(sub.locale, userRes?.user?.user_metadata?.locale),
       });
     }
     stats.graceExpiredDowngraded++;
@@ -126,7 +129,7 @@ Deno.serve(async (req) => {
   // 3. 75-Day Inactivity Warning (Free / Canceled accounts, never Lifetime VIP)
   const { data: inactiveWarnCandidates } = await supabaseAdmin
     .from('user_subscriptions')
-    .select('user_id, plan_tier, status, last_active_at, is_lifetime, paddle_subscription_id')
+    .select('user_id, plan_tier, status, last_active_at, is_lifetime, paddle_subscription_id, locale')
     .eq('is_lifetime', false)
     .lte('last_active_at', days75AgoIso)
     .is('inactivity_warning_sent_at', null);
@@ -140,7 +143,10 @@ Deno.serve(async (req) => {
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(row.user_id);
     const email = userRes?.user?.email;
     if (email) {
-      await sendInactivityWarningEmail({ to: email });
+      await sendInactivityWarningEmail({
+        to: email,
+        locale: resolveEmailLocale(row.locale, userRes?.user?.user_metadata?.locale),
+      });
       await supabaseAdmin
         .from('user_subscriptions')
         .update({ inactivity_warning_sent_at: nowIso, updated_at: nowIso })
@@ -152,7 +158,7 @@ Deno.serve(async (req) => {
   // 4. 90-Day Inactivity Auto-Deletion (never Lifetime VIP)
   const { data: inactiveDeleteCandidates } = await supabaseAdmin
     .from('user_subscriptions')
-    .select('user_id, plan_tier, status, last_active_at, inactivity_warning_sent_at, is_lifetime, paddle_subscription_id')
+    .select('user_id, plan_tier, status, last_active_at, inactivity_warning_sent_at, is_lifetime, paddle_subscription_id, locale')
     .eq('is_lifetime', false)
     .lte('last_active_at', days90AgoIso)
     .not('inactivity_warning_sent_at', 'is', null);
@@ -166,7 +172,10 @@ Deno.serve(async (req) => {
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(row.user_id);
     const email = userRes?.user?.email;
     if (email) {
-      await sendAccountDeletedEmail({ to: email });
+      await sendAccountDeletedEmail({
+        to: email,
+        locale: resolveEmailLocale(row.locale, userRes?.user?.user_metadata?.locale),
+      });
     }
     await supabaseAdmin.auth.admin.deleteUser(row.user_id);
     stats.inactiveDeleted++;

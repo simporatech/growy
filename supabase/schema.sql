@@ -244,3 +244,32 @@ $$;
 revoke all on function public.touch_user_activity() from public;
 grant execute on function public.touch_user_activity() to authenticated;
 
+-- User Preferred Email Locale ('en' | 'es')
+alter table public.user_subscriptions
+  add column if not exists locale text not null default 'en' check (locale in ('en', 'es'));
+
+-- Secure RPC to persist the authenticated user's preferred email locale
+create or replace function public.set_user_locale(p_locale text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_locale text := case when p_locale in ('en', 'es') then p_locale else 'en' end;
+begin
+  if v_uid is null then
+    return;
+  end if;
+
+  insert into public.user_subscriptions (user_id, locale)
+  values (v_uid, v_locale)
+  on conflict (user_id) do update
+  set locale = v_locale;
+end;
+$$;
+
+revoke all on function public.set_user_locale(text) from public;
+grant execute on function public.set_user_locale(text) to authenticated;
+

@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="{{ if eq .Data.locale "es" }}es{{ else }}en{{ end }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Restablecer contraseña — Growy</title>
+    <title>{{ if eq .Data.locale "es" }}Restablecer contraseña — Growy{{ else }}Reset Password — Growy{{ end }}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#1a1a1a;color:#FFFFFF;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-    <span style="display:none;max-height:0;overflow:hidden;opacity:0;">Tu código para restablecer tu contraseña de Growy: {{ .Token }}</span>
+    <span style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ if eq .Data.locale "es" }}Tu código para restablecer tu contraseña de Growy: {{ .Token }}{{ else }}Your Growy password reset code: {{ .Token }}{{ end }}</span>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#1a1a1a;padding:36px 16px;">
       <tr>
         <td align="center">
@@ -28,18 +28,18 @@
             <tr>
               <td align="center" style="padding-bottom:14px;">
                 <span style="display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;color:#97f2cc;border:1px solid rgba(151,242,204,0.45);background-color:rgba(151,242,204,0.08);">
-                  Recuperación de cuenta
+                  {{ if eq .Data.locale "es" }}Recuperación de cuenta{{ else }}Account Recovery{{ end }}
                 </span>
               </td>
             </tr>
             <tr>
               <td align="center" style="font-size:22px;font-weight:700;line-height:1.3;color:#FFFFFF;padding-bottom:10px;">
-                Restablecer contraseña
+                {{ if eq .Data.locale "es" }}Restablecer contraseña{{ else }}Reset your password{{ end }}
               </td>
             </tr>
             <tr>
               <td align="center" style="font-size:14px;line-height:1.65;color:#D1D1D6;padding-bottom:24px;">
-                Usa este código de 6 dígitos para restablecer el acceso a tu cuenta de Growy.
+                {{ if eq .Data.locale "es" }}Usa este código de 6 dígitos para restablecer el acceso a tu cuenta de Growy.{{ else }}Use this 6-digit code to reset access to your Growy account.{{ end }}
               </td>
             </tr>
             <tr>
@@ -51,7 +51,7 @@
             </tr>
             <tr>
               <td align="center" style="font-size:12px;line-height:1.6;color:#A1A1AA;padding-bottom:24px;">
-                Si no solicitaste restablecer tu contraseña, puedes ignorar este correo de forma segura.
+                {{ if eq .Data.locale "es" }}Si no solicitaste restablecer tu contraseña, puedes ignorar este correo de forma segura.{{ else }}If you did not request a password reset, you can safely ignore this email.{{ end }}
               </td>
             </tr>
             <tr>

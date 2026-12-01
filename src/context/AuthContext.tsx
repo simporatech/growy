@@ -691,11 +691,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const detected = detectUserEnvironment();
 
       if (isSupabaseConfigured && supabase) {
+        const initialLocale: Locale =
+          input.language === 'es' || input.language === 'en'
+            ? input.language
+            : detected.language;
         const { data, error } = await supabase.auth.signUp({
           email: normalized,
           password: input.pin,
           options: {
-            data: { full_name: input.fullName.trim() },
+            data: {
+              full_name: input.fullName.trim(),
+              locale: initialLocale,
+            },
           },
         });
         if (error) {

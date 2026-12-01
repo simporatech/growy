@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="{{ if eq .Data.locale "es" }}es{{ else }}en{{ end }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tu código de verificación de Growy</title>
+    <title>{{ if eq .Data.locale "es" }}Tu código de verificación de Growy{{ else }}Your Growy Verification Code{{ end }}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#1a1a1a;color:#FFFFFF;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-    <span style="display:none;max-height:0;overflow:hidden;opacity:0;">Tu código de verificación de 6 dígitos para Growy: {{ .Token }}</span>
+    <span style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ if eq .Data.locale "es" }}Tu código de verificación de 6 dígitos para Growy: {{ .Token }}{{ else }}Your 6-digit Growy verification code: {{ .Token }}{{ end }}</span>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#1a1a1a;padding:36px 16px;">
       <tr>
         <td align="center">
@@ -28,18 +28,18 @@
             <tr>
               <td align="center" style="padding-bottom:14px;">
                 <span style="display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;color:#97f2cc;border:1px solid rgba(151,242,204,0.45);background-color:rgba(151,242,204,0.08);">
-                  Verificación de correo
+                  {{ if eq .Data.locale "es" }}Verificación de correo{{ else }}Email Verification{{ end }}
                 </span>
               </td>
             </tr>
             <tr>
               <td align="center" style="font-size:22px;font-weight:700;line-height:1.3;color:#FFFFFF;padding-bottom:10px;">
-                Confirma tu cuenta de Growy
+                {{ if eq .Data.locale "es" }}Confirma tu cuenta de Growy{{ else }}Confirm your Growy account{{ end }}
               </td>
             </tr>
             <tr>
               <td align="center" style="font-size:14px;line-height:1.65;color:#D1D1D6;padding-bottom:24px;">
-                Ingresa este código de 6 dígitos en la aplicación para verificar tu correo y comenzar a usar Growy.
+                {{ if eq .Data.locale "es" }}Ingresa este código de 6 dígitos en la aplicación para verificar tu correo y comenzar a usar Growy.{{ else }}Enter this 6-digit code in the app to verify your email address and start using Growy.{{ end }}
               </td>
             </tr>
             <tr>
@@ -51,7 +51,7 @@
             </tr>
             <tr>
               <td align="center" style="font-size:12px;line-height:1.6;color:#A1A1AA;padding-bottom:24px;">
-                Este código expira pronto. Si no creaste una cuenta en Growy, puedes ignorar este mensaje.
+                {{ if eq .Data.locale "es" }}Este código expira pronto. Si no creaste una cuenta en Growy, puedes ignorar este mensaje.{{ else }}This code expires shortly. If you did not create a Growy account, you can safely ignore this email.{{ end }}
               </td>
             </tr>
             <tr>
