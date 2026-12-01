@@ -35,7 +35,7 @@ function wrapHtmlLayout(params: {
     params.ctaLabel && params.ctaUrl
       ? `<tr>
           <td style="padding-top: 24px;">
-            <a href="${params.ctaUrl}" style="display:inline-block;background-color:#97f2cc;color:#1A1A1C;font-family:Inter,Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:12px 24px;border-radius:12px;">
+            <a href="${params.ctaUrl}" style="display:inline-block;background-color:#97f2cc;color:#1a1a1a;font-family:Inter,Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:12px 24px;border-radius:12px;">
               ${params.ctaLabel}
             </a>
           </td>
@@ -49,16 +49,24 @@ function wrapHtmlLayout(params: {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${params.title}</title>
   </head>
-  <body style="margin:0;padding:0;background-color:#1A1A1C;color:#FFFFFF;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <body style="margin:0;padding:0;background-color:#1a1a1a;color:#FFFFFF;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
     <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${params.preheader}</span>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#1A1A1C;padding:32px 16px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#1a1a1a;padding:36px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#262629;border:1px solid rgba(255,255,255,0.1);border-radius:24px;padding:32px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#333333;border:1px solid rgba(255,255,255,0.1);border-radius:24px;padding:36px 32px;">
             <tr>
-              <td style="padding-bottom:20px;">
-                <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#FFFFFF;">Growy</span>
-                <span style="font-size:12px;color:#8E8E93;margin-left:8px;">by SIMP<span style="color:#97f2cc;">O</span>RA</span>
+              <td style="padding-bottom:22px;">
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="vertical-align:middle;padding-right:10px;">
+                      <img src="https://growy.simpora.dev/assets/brand/growy-logo.png" width="34" height="34" alt="Growy" style="display:block;border:0;outline:none;border-radius:8px;" />
+                    </td>
+                    <td style="vertical-align:middle;">
+                      <span style="font-size:19px;font-weight:800;letter-spacing:0.08em;color:#FFFFFF;">GR<span style="color:#97f2cc;">O</span>WY</span>
+                    </td>
+                  </tr>
+                </table>
               </td>
             </tr>
             <tr>
@@ -80,8 +88,8 @@ function wrapHtmlLayout(params: {
             </tr>
             ${ctaBlock}
             <tr>
-              <td style="padding-top:28px;border-top:1px solid rgba(255,255,255,0.08);margin-top:28px;font-size:12px;color:#8E8E93;line-height:1.5;">
-                Growy Personal Finance Intelligence · Powered by SIMPORA<br />
+              <td style="padding-top:28px;border-top:1px solid rgba(255,255,255,0.1);margin-top:28px;font-size:12px;color:#A1A1AA;line-height:1.6;">
+                <span style="font-weight:700;letter-spacing:0.12em;color:#FFFFFF;">SIMP<span style="color:#97f2cc;">O</span>RA</span> · Growy Personal Finance Intelligence<br />
                 Questions? Reply or contact <a href="mailto:support@simpora.dev" style="color:#97f2cc;text-decoration:none;">support@simpora.dev</a>.
               </td>
             </tr>

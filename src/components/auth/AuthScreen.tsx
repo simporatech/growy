@@ -515,8 +515,8 @@ export function AuthScreen() {
                   <button
                     type="submit"
                     disabled={isSubmitting || otpDigits.join('').length < 6}
-                    className="w-full h-11 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 shadow-sm cursor-pointer"
-                    style={{ backgroundColor: 'var(--accent-color)' }}
+                    className="bg-dynamic-accent w-full h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 shadow-sm cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-color)', color: 'var(--accent-foreground, #1A1A1C)' }}
                   >
                     {isSubmitting ? (
                       <>
@@ -653,7 +653,7 @@ export function AuthScreen() {
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.985 }}
                     transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-                    style={{ color: 'var(--accent-foreground)' }}
+                    style={{ backgroundColor: 'var(--accent-color)', color: 'var(--accent-foreground, #1A1A1C)' }}
                     className="bg-dynamic-accent w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-150 hover:opacity-90 disabled:opacity-60 disabled:pointer-events-none"
                   >
                     <AnimatePresence mode="wait" initial={false}>

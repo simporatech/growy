@@ -3,6 +3,11 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-01
+- **Unified Branded Email Templates, Supabase 6-Digit OTP Config & Auth Button Contrast:**
+  - Created `supabase/templates/confirmation.html` and `supabase/templates/recovery.html` using Growy's dark `#333333` card on `#1a1a1a` canvas, `#97f2cc` mint accent, `https://growy.simpora.dev/assets/brand/growy-logo.png` PNG logo, `GROWY` wordmark, centered 6-digit `{{ .Token }}` box, and `SIMPORA` footer.
+  - Updated `supabase/functions/_shared/mailer.ts` to match the unified `#333333` / `#1a1a1a` / `#97f2cc` branding, Growy PNG logo header, and `SIMPORA` footer, and redeployed `paddle-webhook` and `subscription-cron`.
+  - Pushed `mailer_otp_length: 6`, `mailer_subjects_confirmation`, `mailer_templates_confirmation_content`, `mailer_subjects_recovery`, and `mailer_templates_recovery_content` directly to Supabase project `qixxtepmlubcchknzgbr` via Management API.
+  - Fixed `AuthScreen.tsx` accent submit button contrast (`var(--accent-foreground, #1A1A1C)` on `var(--accent-color)`) across both the OTP verification button and the Sign In / Create Account button.
 - **In-App 6-Digit Email OTP Verification (`AuthContext.tsx`, `AuthScreen.tsx`, `en.ts`, `es.ts`):**
   - Replaced the email confirmation link prompt with a 6-digit OTP verification screen (`verifyOtp({ email, token, type: 'signup' })`) featuring auto-advancing digit boxes, 6-digit paste support, auto-submit on the 6th digit, 60-second **Resend code** cooldown (`supabase.auth.resend`), and **Change email** back navigation.
   - Automatically opens the 6-digit OTP verification flow and resends a code if a user attempts to sign in with an unconfirmed email (`Email not confirmed`).
