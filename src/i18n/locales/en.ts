@@ -30,6 +30,16 @@ export const en = {
   'auth.errorEmailNotConfirmed': 'Please confirm your email address before signing in.',
   'auth.errorAccountExists': 'An account with this email already exists. Try signing in.',
   'auth.noticeConfirmEmail': 'Account created! Please check your email to confirm your address before signing in.',
+  'auth.otpTitle': 'Verify Your Email',
+  'auth.otpSubtitle': 'We sent a 6-digit code to {email}',
+  'auth.otpVerifyButton': 'Verify & Continue',
+  'auth.otpVerifying': 'Verifying...',
+  'auth.otpResendButton': 'Resend code',
+  'auth.otpResendCountdown': 'Resend code ({s}s)',
+  'auth.otpResentNotice': 'A new 6-digit verification code has been sent to your email.',
+  'auth.otpChangeEmail': 'Change email',
+  'auth.otpErrorLength': 'Enter the 6-digit code sent to your email.',
+  'auth.otpErrorInvalid': 'Invalid or expired verification code. Please try again.',
   'auth.errorGeneric': 'Unable to continue. Please try again.',
 
   // Navigation

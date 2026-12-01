@@ -32,6 +32,16 @@ export const es: Record<TranslationKey, string> = {
   'auth.errorEmailNotConfirmed': 'Confirma tu correo electrónico antes de iniciar sesión.',
   'auth.errorAccountExists': 'Ya existe una cuenta con este correo. Intenta iniciar sesión.',
   'auth.noticeConfirmEmail': '¡Cuenta creada! Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.',
+  'auth.otpTitle': 'Verifica tu correo',
+  'auth.otpSubtitle': 'Enviamos un código de 6 dígitos a {email}',
+  'auth.otpVerifyButton': 'Verificar y continuar',
+  'auth.otpVerifying': 'Verificando...',
+  'auth.otpResendButton': 'Reenviar código',
+  'auth.otpResendCountdown': 'Reenviar código ({s}s)',
+  'auth.otpResentNotice': 'Enviamos un nuevo código de 6 dígitos a tu correo.',
+  'auth.otpChangeEmail': 'Cambiar correo',
+  'auth.otpErrorLength': 'Ingresa el código de 6 dígitos enviado a tu correo.',
+  'auth.otpErrorInvalid': 'Código inválido o vencido. Intenta de nuevo.',
   'auth.errorGeneric': 'No se pudo continuar. Intenta de nuevo.',
 
   // Navigation

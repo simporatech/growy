@@ -1,7 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, User, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
@@ -32,7 +45,14 @@ const KNOWN_ERROR_KEYS = new Set<string>([
 ]);
 
 export function AuthScreen() {
-  const { signIn, createAccount, remoteRevokedNotice, clearRemoteRevokedNotice } = useAuth();
+  const {
+    signIn,
+    createAccount,
+    verifySignupOtp,
+    resendSignupOtp,
+    remoteRevokedNotice,
+    clearRemoteRevokedNotice,
+  } = useAuth();
   const { locale, setLocale, t } = useLanguage();
   const [mode, setMode] = useState<AuthMode>('signin');
 
@@ -40,6 +60,24 @@ export function AuthScreen() {
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
+
+  const [pendingOtpEmail, setPendingOtpEmail] = useState<string | null>(null);
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  useEffect(() => {
+    if (pendingOtpEmail) {
+      window.setTimeout(() => otpInputRefs.current[0]?.focus(), 120);
+    }
+  }, [pendingOtpEmail]);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,7 +135,21 @@ export function AuthScreen() {
     } catch (err) {
       if (err instanceof Error) {
         if (err.message === 'auth.noticeConfirmEmail') {
-          setNotice(t('auth.noticeConfirmEmail'));
+          setError(null);
+          setNotice(null);
+          setOtpDigits(['', '', '', '', '', '']);
+          setPendingOtpEmail(email.trim().toLowerCase());
+          setResendCooldown(60);
+        } else if (err.message === 'auth.errorEmailNotConfirmed') {
+          const targetEmail = email.trim().toLowerCase();
+          setError(null);
+          setOtpDigits(['', '', '', '', '', '']);
+          setPendingOtpEmail(targetEmail);
+          setResendCooldown(60);
+          setNotice(t('auth.otpResentNotice'));
+          void resendSignupOtp(targetEmail).catch(() => {
+            // Keep OTP screen open even if resend hits rate limit
+          });
         } else if (KNOWN_ERROR_KEYS.has(err.message)) {
           triggerError(t(err.message as TranslationKey));
         } else if (err.message.trim()) {
@@ -110,6 +162,116 @@ export function AuthScreen() {
       }
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (codeOverride?: string) => {
+    if (!pendingOtpEmail || isSubmitting) return;
+    const code = (codeOverride ?? otpDigits.join('')).trim();
+    if (code.length !== 6) {
+      triggerError(t('auth.otpErrorLength'));
+      return;
+    }
+
+    setError(null);
+    setNotice(null);
+    setIsSubmitting(true);
+    try {
+      await verifySignupOtp(pendingOtpEmail, code);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (KNOWN_ERROR_KEYS.has(err.message)) {
+          triggerError(t(err.message as TranslationKey));
+        } else if (err.message.trim()) {
+          triggerError(err.message);
+        } else {
+          triggerError(t('auth.otpErrorInvalid'));
+        }
+      } else {
+        triggerError(t('auth.otpErrorInvalid'));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!pendingOtpEmail || resendCooldown > 0 || isResendingOtp) return;
+    setError(null);
+    setIsResendingOtp(true);
+    try {
+      await resendSignupOtp(pendingOtpEmail);
+      setResendCooldown(60);
+      setNotice(t('auth.otpResentNotice'));
+    } catch (err) {
+      if (err instanceof Error && err.message.trim()) {
+        triggerError(err.message);
+      } else {
+        triggerError(t('auth.errorGeneric'));
+      }
+    } finally {
+      setIsResendingOtp(false);
+    }
+  };
+
+  const handleOtpChange = (index: number, rawVal: string) => {
+    const digitsOnly = rawVal.replace(/\D/g, '');
+    if (!digitsOnly) {
+      const next = [...otpDigits];
+      next[index] = '';
+      setOtpDigits(next);
+      return;
+    }
+
+    if (digitsOnly.length > 1) {
+      const next = [...otpDigits];
+      for (let i = 0; i < 6; i++) {
+        next[i] = digitsOnly[i] ?? '';
+      }
+      setOtpDigits(next);
+      const focusIdx = Math.min(5, digitsOnly.length - 1);
+      otpInputRefs.current[focusIdx]?.focus();
+      if (digitsOnly.length >= 6) {
+        void handleVerifyOtp(next.join(''));
+      }
+      return;
+    }
+
+    const next = [...otpDigits];
+    next[index] = digitsOnly;
+    setOtpDigits(next);
+
+    if (index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+    const joined = next.join('');
+    if (joined.length === 6 && next.every((d) => d !== '')) {
+      void handleVerifyOtp(joined);
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      const next = [...otpDigits];
+      next[index - 1] = '';
+      setOtpDigits(next);
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const next = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i++) {
+      next[i] = pasted[i];
+    }
+    setOtpDigits(next);
+    const focusIdx = Math.min(5, pasted.length - 1);
+    otpInputRefs.current[focusIdx]?.focus();
+    if (pasted.length === 6) {
+      void handleVerifyOtp(pasted);
     }
   };
 
@@ -226,42 +388,44 @@ export function AuthScreen() {
               </motion.div>
 
               {/* Apple-style Segmented Pill Toggle with layoutId */}
-              <motion.div
-                layout="position"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                role="tablist"
-                aria-label="Authentication mode"
-                className="relative grid grid-cols-2 p-1 mb-6 rounded-2xl bg-black/30 border border-white/[0.06]"
-              >
-                {(['signin', 'signup'] as const).map((tabMode) => {
-                  const isActive = mode === tabMode;
-                  return (
-                    <button
-                      key={tabMode}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => switchMode(tabMode)}
-                      className={`relative z-10 py-2 text-sm font-medium rounded-xl transition-colors duration-200 ${
-                        isActive ? 'text-white' : 'text-[#A3A3A3] hover:text-white/80'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="auth-mode-pill"
-                          transition={PILL_SPRING}
-                          className="absolute inset-0 rounded-xl bg-[#333333]/85 border border-white/[0.1]"
-                        />
-                      )}
-                      <span className="relative z-10">
-                        {tabMode === 'signin' ? t('auth.signInTab') : t('auth.createAccountTab')}
-                      </span>
-                    </button>
-                  );
-                })}
-              </motion.div>
+              {!pendingOtpEmail && (
+                <motion.div
+                  layout="position"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  role="tablist"
+                  aria-label="Authentication mode"
+                  className="relative grid grid-cols-2 p-1 mb-6 rounded-2xl bg-black/30 border border-white/[0.06]"
+                >
+                  {(['signin', 'signup'] as const).map((tabMode) => {
+                    const isActive = mode === tabMode;
+                    return (
+                      <button
+                        key={tabMode}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => switchMode(tabMode)}
+                        className={`relative z-10 py-2 text-sm font-medium rounded-xl transition-colors duration-200 ${
+                          isActive ? 'text-white' : 'text-[#A3A3A3] hover:text-white/80'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="auth-mode-pill"
+                            transition={PILL_SPRING}
+                            className="absolute inset-0 rounded-xl bg-[#333333]/85 border border-white/[0.1]"
+                          />
+                        )}
+                        <span className="relative z-10">
+                          {tabMode === 'signin' ? t('auth.signInTab') : t('auth.createAccountTab')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
 
               {/* Error / Confirmation / Remote Sign-Out Banner */}
               <AnimatePresence initial={false}>
@@ -295,7 +459,106 @@ export function AuthScreen() {
                 )}
               </AnimatePresence>
 
-              {/* Auth Form */}
+              {pendingOtpEmail ? (
+                /* 6-Digit Email Verification Code View */
+                <motion.form
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25 }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleVerifyOtp();
+                  }}
+                  className="space-y-5"
+                >
+                  <div className="flex flex-col items-center text-center space-y-2">
+                    <div
+                      className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                      style={{ backgroundColor: 'color-mix(in srgb, var(--accent-color) 14%, transparent)' }}
+                    >
+                      <ShieldCheck className="w-6 h-6" style={{ color: 'var(--accent-color)' }} />
+                    </div>
+                    <h2 className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      {t('auth.otpTitle')}
+                    </h2>
+                    <p className="text-sm text-[#86868B] dark:text-[#98989D] leading-relaxed">
+                      {t('auth.otpSubtitle').replace('{email}', pendingOtpEmail)}
+                    </p>
+                  </div>
+
+                  {/* 6-Digit OTP Input Boxes */}
+                  <div
+                    className="grid grid-cols-6 gap-2 sm:gap-2.5"
+                    onPaste={handleOtpPaste}
+                  >
+                    {otpDigits.map((digit, index) => (
+                      <input
+                        key={index}
+                        ref={(el) => {
+                          otpInputRefs.current[index] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                        maxLength={6}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(index, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                        disabled={isSubmitting}
+                        aria-label={`Verification digit ${index + 1}`}
+                        className="h-12 w-full rounded-xl bg-white dark:bg-[#1C1C1E] border border-[#E5E5EA] dark:border-[#38383A] text-center text-lg font-bold tabular-nums text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus-dynamic-accent transition-all disabled:opacity-50"
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || otpDigits.join('').length < 6}
+                    className="w-full h-11 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 shadow-sm cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-color)' }}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>{t('auth.otpVerifying')}</span>
+                      </>
+                    ) : (
+                      <span>{t('auth.otpVerifyButton')}</span>
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between pt-1 text-xs font-medium">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingOtpEmail(null);
+                        setOtpDigits(['', '', '', '', '', '']);
+                        setError(null);
+                        setNotice(null);
+                      }}
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-1.5 text-[#86868B] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-colors py-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{t('auth.otpChangeEmail')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleResendOtp()}
+                      disabled={resendCooldown > 0 || isResendingOtp || isSubmitting}
+                      className="py-1.5 transition-opacity disabled:opacity-50 cursor-pointer tabular-nums font-semibold"
+                      style={{ color: 'var(--accent-color)' }}
+                    >
+                      {resendCooldown > 0
+                        ? t('auth.otpResendCountdown').replace('{s}', String(resendCooldown))
+                        : t('auth.otpResendButton')}
+                    </button>
+                  </div>
+                </motion.form>
+              ) : (
+              /* Auth Form */
               <motion.form
                 layout
                 initial={{ opacity: 0, y: 8 }}
@@ -427,6 +690,7 @@ export function AuthScreen() {
                   </motion.button>
                 </motion.div>
               </motion.form>
+              )}
             </motion.div>
           </motion.div>
         </motion.div>

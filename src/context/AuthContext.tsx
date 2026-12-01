@@ -81,6 +81,8 @@ interface AuthContextValue {
   syncStatus: CloudSyncStatus;
   signIn: (email: string, pin: string) => Promise<void>;
   createAccount: (input: CreateAccountInput) => Promise<void>;
+  verifySignupOtp: (email: string, token: string) => Promise<void>;
+  resendSignupOtp: (email: string) => Promise<void>;
   updateUserPreferences: (partialPrefs: Partial<UserPreferences>) => void;
   addFinancialAccount: (account: Omit<Account, 'id' | 'createdAt'>) => Account;
   updateFinancialAccount: (id: string, updates: Partial<Omit<Account, 'id' | 'createdAt'>>) => void;
@@ -623,11 +625,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('auth.errorWrongPassword');
       }
 
-      localStorage.setItem(SESSION_KEY, record.id);
+        localStorage.setItem(SESSION_KEY, record.id);
       setUser(toPublicProfile(record));
     },
     [ensureLocalRecordForCloudUser, runCloudReconcile]
   );
+
+  const verifySignupOtp = useCallback(
+    async (email: string, token: string) => {
+      if (!isSupabaseConfigured || !supabase) {
+        throw new Error('auth.errorGeneric');
+      }
+      const normalized = normalizeEmail(email);
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: normalized,
+        token: token.trim(),
+        type: 'signup',
+      });
+      if (error || !data.user) {
+        throw error ? mapSupabaseAuthError(error) : new Error('auth.errorInvalidOtp');
+      }
+
+      const rec = ensureLocalRecordForCloudUser(data.user);
+      const profile = toPublicProfile(rec);
+      const reg = await registerOrTouchDeviceSession(profile.id);
+      if (!reg.allowed) {
+        localStorage.removeItem(SESSION_KEY);
+        setUser(null);
+        setDeviceLimitState({
+          userId: profile.id,
+          profile,
+          sessions: reg.sessions,
+          maxDevices: reg.maxDevices,
+        });
+        return;
+      }
+
+      setDeviceLimitState(null);
+      setRemoteRevokedNotice(false);
+      localStorage.setItem(SESSION_KEY, rec.id);
+      skipNextPushRef.current = true;
+      setUser(profile);
+      void flushCloudSync(profile);
+    },
+    [ensureLocalRecordForCloudUser, flushCloudSync]
+  );
+
+  const resendSignupOtp = useCallback(async (email: string) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('auth.errorGeneric');
+    }
+    const normalized = normalizeEmail(email);
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: normalized,
+    });
+    if (error) {
+      throw mapSupabaseAuthError(error);
+    }
+  }, []);
 
   const createAccount = useCallback(
     async (input: CreateAccountInput) => {
@@ -1544,6 +1600,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         syncStatus,
         signIn,
         createAccount,
+        verifySignupOtp,
+        resendSignupOtp,
         updateUserPreferences,
         addFinancialAccount,
         updateFinancialAccount,

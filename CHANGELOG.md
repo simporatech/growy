@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-01
+- **In-App 6-Digit Email OTP Verification (`AuthContext.tsx`, `AuthScreen.tsx`, `en.ts`, `es.ts`):**
+  - Replaced the email confirmation link prompt with a 6-digit OTP verification screen (`verifyOtp({ email, token, type: 'signup' })`) featuring auto-advancing digit boxes, 6-digit paste support, auto-submit on the 6th digit, 60-second **Resend code** cooldown (`supabase.auth.resend`), and **Change email** back navigation.
+  - Automatically opens the 6-digit OTP verification flow and resends a code if a user attempts to sign in with an unconfirmed email (`Email not confirmed`).
 - **Supabase Edge Functions Deployment (`qixxtepmlubcchknzgbr`):**
   - Deployed `paddle-webhook`, `manage-subscription`, and `subscription-cron` via `--use-api` to project `qixxtepmlubcchknzgbr`.
   - Verified all required secrets (`PADDLE_API_KEY`, `PADDLE_ENV`, `PADDLE_WEBHOOK_SECRET`, `RESEND_API_KEY`, and all 4 `PADDLE_PRICE_*` keys) and `is_lifetime` protection across `subscription-cron` and `paddle-webhook`.
