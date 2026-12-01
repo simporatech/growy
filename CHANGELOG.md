@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-01
+- **Supabase Edge Functions Deployment (`qixxtepmlubcchknzgbr`):**
+  - Deployed `paddle-webhook`, `manage-subscription`, and `subscription-cron` via `--use-api` to project `qixxtepmlubcchknzgbr`.
+  - Verified all required secrets (`PADDLE_API_KEY`, `PADDLE_ENV`, `PADDLE_WEBHOOK_SECRET`, `RESEND_API_KEY`, and all 4 `PADDLE_PRICE_*` keys) and `is_lifetime` protection across `subscription-cron` and `paddle-webhook`.
 - **Filter Bar Layout Alignment & Lifetime VIP Plan Support (`is_lifetime`):**
   - Standardized responsive filter dropdown wrappers (`w-full lg:w-auto`) and mobile/tablet grid alignment across `AccountsView.tsx`, `TransactionsView.tsx`, `BudgetsView.tsx`, `SubscriptionsView.tsx`, and `LoansView.tsx`.
   - Added `is_lifetime boolean default false` to `public.user_subscriptions` and updated `increment_ai_usage()` in `supabase/schema.sql`.
