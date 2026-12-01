@@ -30,6 +30,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { UserDeviceSession } from '../../utils/deviceSession';
+import { navigateToPath } from '../../utils/legalRoute';
 import { formatRelativeActive } from '../auth/DeviceLimitModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { GlassColorPicker } from './GlassColorPicker';
@@ -892,6 +893,43 @@ export function SettingsView() {
       </div>
 
       {/* Spotlight Currency Selector Modal */}
+      {/* Legal & Compliance Links */}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pt-2 pb-4 text-xs text-[#A3A3A3]">
+        <a
+          href="/terms"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            navigateToPath('/terms');
+          }}
+          className="hover:text-white transition-colors"
+        >
+          {t('legal.terms')}
+        </a>
+        <a
+          href="/privacy"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            navigateToPath('/privacy');
+          }}
+          className="hover:text-white transition-colors"
+        >
+          {t('legal.privacy')}
+        </a>
+        <a
+          href="/refund"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            navigateToPath('/refund');
+          }}
+          className="hover:text-white transition-colors"
+        >
+          {t('legal.refund')}
+        </a>
+      </div>
+
       <GlassSelectModal
         isOpen={currencyModalOpen}
         title={t('settings.currencyTitle')}

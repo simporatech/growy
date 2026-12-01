@@ -7,6 +7,8 @@ import { LanguageProvider } from './i18n/LanguageContext';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { DeviceLimitModal } from './components/auth/DeviceLimitModal';
 import { AppShell } from './components/layout/AppShell';
+import { LegalPage } from './components/legal/LegalPage';
+import { useLegalRoute } from './utils/legalRoute';
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -50,6 +52,11 @@ class AppErrorBoundary extends React.Component<
 
 function AppContent() {
   const { user, isLoading } = useAuth();
+  const legalDoc = useLegalRoute();
+
+  if (legalDoc) {
+    return <LegalPage doc={legalDoc} />;
+  }
 
   if (isLoading) {
     return (

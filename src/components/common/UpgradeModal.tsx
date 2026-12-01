@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { isPaddleConfigured, openPaddleCheckout } from '../../utils/paddle';
+import { navigateToPath } from '../../utils/legalRoute';
 
 export function UpgradeModal() {
   const { user } = useAuth();
@@ -465,6 +466,47 @@ export function UpgradeModal() {
                   </div>
                 </div>
               )}
+
+              {/* Merchant of Record & Legal Links */}
+              <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-[#A3A3A3]">
+                <span>Paddle.com · Merchant of Record</span>
+                <a
+                  href="/terms"
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    closeUpgradeModal();
+                    navigateToPath('/terms');
+                  }}
+                  className="hover:text-white transition-colors underline underline-offset-2"
+                >
+                  {t('legal.terms')}
+                </a>
+                <a
+                  href="/privacy"
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    closeUpgradeModal();
+                    navigateToPath('/privacy');
+                  }}
+                  className="hover:text-white transition-colors underline underline-offset-2"
+                >
+                  {t('legal.privacy')}
+                </a>
+                <a
+                  href="/refund"
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    closeUpgradeModal();
+                    navigateToPath('/refund');
+                  }}
+                  className="hover:text-white transition-colors underline underline-offset-2"
+                >
+                  {t('legal.refund')}
+                </a>
+              </div>
             </div>
           </motion.div>
         </motion.div>

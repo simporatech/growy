@@ -3,6 +3,12 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-01
+- **Paddle-Ready Public Legal Pages (`/terms`, `/privacy`, `/refund`) in EN & ES:**
+  - Added public, unauthenticated-accessible routes `/terms`, `/privacy`, and `/refund` (`src/utils/legalRoute.ts`, `src/components/legal/LegalPage.tsx`, `src/data/legalContent.ts`, `src/App.tsx`) styled with Growy/SIMPORA `#333333` / `#97f2cc` branding, effective date (`December 2026`), EN/ES language toggle, and `SIMPORA Tech` contact details (`jdubon@simpora.dev`, Copán Ruinas, Honduras).
+  - **Terms of Service:** Identifies Paddle.com as Merchant of Record, covers `Free`/`Plus`/`Pro`, 30-day free trial, auto-renewal, 7-day payment grace period, over-quota read-only downgrade preservation, 90-day inactivity deletion (75-day email notice), and informational disclaimer.
+  - **Privacy Policy:** Details Local-First / Zero-Knowledge architecture, Growy Intelligence AI data handling, core sub-processors (Supabase, Vercel, Paddle, Resend `noreply@simpora.dev`), and export/account-deletion rights.
+  - **Refund Policy:** Strict no-refund policy (unused time, partial periods, forgotten cancellations, accidental renewals) balanced with the 30-day Pro free trial and an exceptional/emergency clause via `jdubon@simpora.dev` and Paddle.
+  - Linked `/terms`, `/privacy`, and `/refund` cleanly from `AuthScreen.tsx` footer, `SettingsView.tsx`, and `UpgradeModal.tsx` checkout footer.
 - **Native Subscription Cancellation Flow & Webhook Email Backup (`SettingsView.tsx`, `SubscriptionContext.tsx`, `paddle-webhook`, `manage-subscription`):**
   - Confirmed `Cancel Subscription` executes natively via `manage-subscription` (`action: 'cancel'`) without opening the Paddle Customer Portal (reserving `action: 'portal'` strictly for **Manage Payment & Invoices**).
   - Added immediate optimistic `cancel_at_period_end = true` state update and in-app confirmation banner (`billing.cancelScheduledNotice` / `billing.resumedNotice`) in `SettingsView.tsx`.
