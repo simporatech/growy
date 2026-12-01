@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
 
   const { data: existingSub } = await supabase
     .from('user_subscriptions')
-    .select('is_lifetime, paddle_subscription_id')
+    .select('is_lifetime, paddle_subscription_id, cancel_at_period_end')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -176,7 +176,12 @@ Deno.serve(async (req) => {
         planName,
         graceEndsAt: gracePeriodEndsAt,
       });
-    } else if (isCanceled) {
+    } else if (
+      isCanceled ||
+      (eventType === 'subscription.updated' &&
+        data.scheduled_change?.action === 'cancel' &&
+        !existingSub?.cancel_at_period_end)
+    ) {
       await sendCancellationScheduledEmail({
         to: userEmail,
         planName,

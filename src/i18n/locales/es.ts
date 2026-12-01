@@ -814,6 +814,8 @@ export const es: Record<TranslationKey, string> = {
   'billing.cancelModalTitle': '¿Cancelar suscripción {plan}?',
   'billing.cancelModalKeepUntil': 'Mantendrás acceso completo a {plan} hasta el {date}. Después pasarás al plan Gratis sin perder ningún dato.',
   'billing.cancelModalConfirm': 'Confirmar cancelación',
+  'billing.cancelScheduledNotice': 'Cancelación programada. Te enviamos un correo de confirmación con tu fecha límite de acceso.',
+  'billing.resumedNotice': '¡Suscripción reanudada! La renovación automática está activa de nuevo.',
   'billing.graceBannerText': 'Falló el pago — Actualiza tu método de pago en los próximos {n} días para mantener tu plan.',
   'billing.updatePaymentMethod': 'Actualizar método de pago',
   'billing.proLifetimeVip': 'Pro · VIP Vitalicio',

@@ -125,6 +125,8 @@ async function sendResendEmail(to: string, subject: string, html: string): Promi
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     console.error('Resend API error:', res.status, errText);
+  } else {
+    console.log('Resend email sent:', subject, 'to', to);
   }
 }
 

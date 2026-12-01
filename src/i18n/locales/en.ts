@@ -812,6 +812,8 @@ export const en = {
   'billing.cancelModalTitle': 'Cancel {plan} Subscription?',
   'billing.cancelModalKeepUntil': 'You will keep full {plan} access until {date}. After that, your account returns to Free with zero data deleted.',
   'billing.cancelModalConfirm': 'Confirm Cancellation',
+  'billing.cancelScheduledNotice': 'Cancellation scheduled. We sent a confirmation email with your access end date.',
+  'billing.resumedNotice': 'Subscription resumed! Auto-renewal is active again.',
   'billing.graceBannerText': 'Payment failed — Update your payment method within {n} days to keep your paid plan.',
   'billing.updatePaymentMethod': 'Update Payment Method',
   'billing.proLifetimeVip': 'Pro · Lifetime VIP',

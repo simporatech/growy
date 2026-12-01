@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-01
+- **Native Subscription Cancellation Flow & Webhook Email Backup (`SettingsView.tsx`, `SubscriptionContext.tsx`, `paddle-webhook`, `manage-subscription`):**
+  - Confirmed `Cancel Subscription` executes natively via `manage-subscription` (`action: 'cancel'`) without opening the Paddle Customer Portal (reserving `action: 'portal'` strictly for **Manage Payment & Invoices**).
+  - Added immediate optimistic `cancel_at_period_end = true` state update and in-app confirmation banner (`billing.cancelScheduledNotice` / `billing.resumedNotice`) in `SettingsView.tsx`.
+  - Updated `paddle-webhook/index.ts` `subscription.updated` handler to detect newly scheduled cancellations (`data.scheduled_change?.action === 'cancel' && !existingSub?.cancel_at_period_end`) and trigger `sendCancellationScheduledEmail`, plus added Resend delivery logging in `_shared/mailer.ts`.
 - **Unified Branded Email Templates, Supabase 6-Digit OTP Config & Auth Button Contrast:**
   - Created `supabase/templates/confirmation.html` and `supabase/templates/recovery.html` using Growy's dark `#333333` card on `#1a1a1a` canvas, `#97f2cc` mint accent, `https://growy.simpora.dev/assets/brand/growy-logo.png` PNG logo, `GROWY` wordmark, centered 6-digit `{{ .Token }}` box, and `SIMPORA` footer.
   - Updated `supabase/functions/_shared/mailer.ts` to match the unified `#333333` / `#1a1a1a` / `#97f2cc` branding, Growy PNG logo header, and `SIMPORA` footer, and redeployed `paddle-webhook` and `subscription-cron`.

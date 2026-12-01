@@ -100,6 +100,7 @@ export function SettingsView() {
   const [cancelSubModalOpen, setCancelSubModalOpen] = useState(false);
   const [subActionBusy, setSubActionBusy] = useState(false);
   const [subActionError, setSubActionError] = useState<string | null>(null);
+  const [subActionNotice, setSubActionNotice] = useState<string | null>(null);
   const [deviceSessions, setDeviceSessions] = useState<UserDeviceSession[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [revokingDeviceId, setRevokingDeviceId] = useState<string | null>(null);
@@ -658,16 +659,27 @@ export function SettingsView() {
                 disabled={subActionBusy}
                 onClick={async () => {
                   setSubActionError(null);
+                  setSubActionNotice(null);
                   setSubActionBusy(true);
                   const res = await resumeSubscription();
                   setSubActionBusy(false);
-                  if (!res.ok && res.error) setSubActionError(res.error);
+                  if (res.ok) {
+                    setSubActionNotice(t('billing.resumedNotice'));
+                  } else if (res.error) {
+                    setSubActionError(res.error);
+                  }
                 }}
                 style={{ color: 'var(--accent-foreground)' }}
                 className="bg-dynamic-accent h-10 shrink-0 rounded-xl px-4 text-xs font-semibold hover:opacity-90 active:scale-95 transition-all disabled:opacity-40"
               >
                 {t('billing.resumeSubscription')}
               </button>
+            </div>
+          )}
+
+          {subActionNotice && (
+            <div className="rounded-2xl border border-dynamic-accent bg-dynamic-accent-soft px-4 py-2.5 text-xs text-white">
+              {subActionNotice}
             </div>
           )}
 
@@ -1230,11 +1242,17 @@ export function SettingsView() {
                   type="button"
                   disabled={subActionBusy}
                   onClick={async () => {
+                    setSubActionError(null);
+                    setSubActionNotice(null);
                     setSubActionBusy(true);
                     const res = await cancelSubscription();
                     setSubActionBusy(false);
                     setCancelSubModalOpen(false);
-                    if (!res.ok && res.error) setSubActionError(res.error);
+                    if (res.ok) {
+                      setSubActionNotice(t('billing.cancelScheduledNotice'));
+                    } else if (res.error) {
+                      setSubActionError(res.error);
+                    }
                   }}
                   className="h-11 rounded-xl border border-coral/35 bg-coral/15 px-4 text-sm font-semibold text-coral hover:bg-coral/25 active:scale-[0.98] transition-all disabled:opacity-40"
                 >

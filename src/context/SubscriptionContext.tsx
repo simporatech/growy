@@ -334,6 +334,17 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (res.error) {
         return { ok: false, error: res.error };
       }
+      if (action === 'cancel') {
+        setRow((prev) =>
+          prev
+            ? { ...prev, cancel_at_period_end: true, canceled_at: new Date().toISOString() }
+            : prev
+        );
+      } else if (action === 'resume') {
+        setRow((prev) =>
+          prev ? { ...prev, cancel_at_period_end: false, canceled_at: null } : prev
+        );
+      }
       await refreshSubscription();
       return { ok: true, url: res.url };
     },
