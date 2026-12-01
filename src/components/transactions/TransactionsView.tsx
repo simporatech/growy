@@ -79,7 +79,7 @@ function GlassSelectDropdown({
   const activeOption = options.find((o) => o.id === value) ?? options[0];
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative w-full lg:w-auto shrink-0">
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -674,7 +674,7 @@ export function TransactionsView({
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex flex-wrap items-center gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-3">
               <GlassSelectDropdown
                 icon={Filter}
                 value={typeFilter}
@@ -699,7 +699,7 @@ export function TransactionsView({
                 isFiltered={categoryFilter !== 'all'}
               />
 
-              <div className="col-span-2 sm:col-span-1">
+              <div className="sm:col-span-2 lg:col-span-1">
                 <TimePeriodFilter
                   value={periodValue}
                   onChange={setPeriodValue}
@@ -707,7 +707,7 @@ export function TransactionsView({
                 />
               </div>
 
-              <div className="col-span-2 sm:col-span-1 flex items-center gap-2">
+              <div className="sm:col-span-2 lg:col-span-1 flex items-center gap-2">
                 <div className="flex-1">
                   <GlassSelectDropdown
                     icon={ArrowUpDown}

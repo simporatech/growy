@@ -218,3 +218,4 @@ Deno.serve(async (req) => {
     headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
   });
 });
+

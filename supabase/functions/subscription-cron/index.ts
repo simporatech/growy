@@ -53,17 +53,22 @@ Deno.serve(async (req) => {
     inactiveDeleted: 0,
   };
 
-  // 1. Upcoming Renewals (within next 3 days, not scheduled for cancellation)
+  const isLifetimeSub = (row: { is_lifetime?: boolean | null; paddle_subscription_id?: string | null }) =>
+    Boolean(row.is_lifetime) || Boolean(row.paddle_subscription_id?.startsWith('lifetime_'));
+
+  // 1. Upcoming Renewals (within next 3 days, not scheduled for cancellation, not lifetime)
   const { data: upcomingRenewals } = await supabaseAdmin
     .from('user_subscriptions')
     .select('*')
     .in('status', ['active', 'trialing'])
     .eq('cancel_at_period_end', false)
+    .eq('is_lifetime', false)
     .neq('plan_tier', 'free')
     .gte('current_period_end', nowIso)
     .lte('current_period_end', threeDaysLaterIso);
 
   for (const sub of upcomingRenewals ?? []) {
+    if (isLifetimeSub(sub)) continue;
     if (sub.last_renewal_reminder_for && sub.last_renewal_reminder_for === sub.current_period_end) {
       continue;
     }
@@ -90,9 +95,11 @@ Deno.serve(async (req) => {
     .from('user_subscriptions')
     .select('*')
     .eq('status', 'past_due')
+    .eq('is_lifetime', false)
     .lte('grace_period_ends_at', nowIso);
 
   for (const sub of expiredGrace ?? []) {
+    if (isLifetimeSub(sub)) continue;
     await supabaseAdmin
       .from('user_subscriptions')
       .update({
@@ -116,14 +123,16 @@ Deno.serve(async (req) => {
     stats.graceExpiredDowngraded++;
   }
 
-  // 3. 75-Day Inactivity Warning (Free / Canceled accounts)
+  // 3. 75-Day Inactivity Warning (Free / Canceled accounts, never Lifetime VIP)
   const { data: inactiveWarnCandidates } = await supabaseAdmin
     .from('user_subscriptions')
-    .select('user_id, plan_tier, status, last_active_at')
+    .select('user_id, plan_tier, status, last_active_at, is_lifetime, paddle_subscription_id')
+    .eq('is_lifetime', false)
     .lte('last_active_at', days75AgoIso)
     .is('inactivity_warning_sent_at', null);
 
   for (const row of inactiveWarnCandidates ?? []) {
+    if (isLifetimeSub(row)) continue;
     const isPaidActive =
       row.plan_tier !== 'free' && (row.status === 'active' || row.status === 'trialing');
     if (isPaidActive) continue;
@@ -140,14 +149,16 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 4. 90-Day Inactivity Auto-Deletion
+  // 4. 90-Day Inactivity Auto-Deletion (never Lifetime VIP)
   const { data: inactiveDeleteCandidates } = await supabaseAdmin
     .from('user_subscriptions')
-    .select('user_id, plan_tier, status, last_active_at, inactivity_warning_sent_at')
+    .select('user_id, plan_tier, status, last_active_at, inactivity_warning_sent_at, is_lifetime, paddle_subscription_id')
+    .eq('is_lifetime', false)
     .lte('last_active_at', days90AgoIso)
     .not('inactivity_warning_sent_at', 'is', null);
 
   for (const row of inactiveDeleteCandidates ?? []) {
+    if (isLifetimeSub(row)) continue;
     const isPaidActive =
       row.plan_tier !== 'free' && (row.status === 'active' || row.status === 'trialing');
     if (isPaidActive) continue;
@@ -166,3 +177,4 @@ Deno.serve(async (req) => {
     headers: { 'Content-Type': 'application/json' },
   });
 });
+

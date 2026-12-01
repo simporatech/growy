@@ -29,6 +29,7 @@ interface UserSubscriptionRow {
   cancel_at_period_end?: boolean;
   canceled_at?: string | null;
   grace_period_ends_at?: string | null;
+  is_lifetime?: boolean;
   ai_questions_used: number;
   ai_questions_reset_at: string;
 }
@@ -53,6 +54,7 @@ interface SubscriptionContextValue {
   cancelAtPeriodEnd: boolean;
   gracePeriodEndsAt: string | null;
   graceDaysLeft: number | null;
+  isLifetime: boolean;
   hasPaddleCustomer: boolean;
   hasPaddleSubscription: boolean;
   limits: PlanLimits;
@@ -159,19 +161,21 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     return () => setOnPaddleCheckoutCompleted(null);
   }, [refreshSubscription]);
 
-  const rawTier: PlanTier = row?.plan_tier ?? 'free';
-  const status: SubscriptionStatus = row?.status ?? 'active';
-  const cancelAtPeriodEnd = Boolean(row?.cancel_at_period_end);
-  const gracePeriodEndsAt = row?.grace_period_ends_at ?? null;
+  const isLifetime =
+    Boolean(row?.is_lifetime) || Boolean(row?.paddle_subscription_id?.startsWith('lifetime_'));
+  const rawTier: PlanTier = isLifetime ? 'pro' : (row?.plan_tier ?? 'free');
+  const status: SubscriptionStatus = isLifetime ? 'active' : (row?.status ?? 'active');
+  const cancelAtPeriodEnd = isLifetime ? false : Boolean(row?.cancel_at_period_end);
+  const gracePeriodEndsAt = isLifetime ? null : (row?.grace_period_ends_at ?? null);
   const graceDaysLeft = useMemo(() => {
-    if (status !== 'past_due' || !gracePeriodEndsAt) return null;
+    if (isLifetime || status !== 'past_due' || !gracePeriodEndsAt) return null;
     const ms = Date.parse(gracePeriodEndsAt) - Date.now();
     if (!Number.isFinite(ms) || ms <= 0) return 0;
     return Math.max(1, Math.ceil(ms / 86400000));
-  }, [status, gracePeriodEndsAt]);
+  }, [isLifetime, status, gracePeriodEndsAt]);
 
   const graceActive = status === 'past_due' && graceDaysLeft !== null && graceDaysLeft > 0;
-  const isEntitled = status === 'active' || status === 'trialing' || graceActive;
+  const isEntitled = isLifetime || status === 'active' || status === 'trialing' || graceActive;
   const tier: PlanTier = isEntitled ? rawTier : 'free';
   const limits = useMemo(() => getPlanLimits(tier), [tier]);
   const canExport = tier !== 'free';
@@ -366,8 +370,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         cancelAtPeriodEnd,
         gracePeriodEndsAt,
         graceDaysLeft,
-        hasPaddleCustomer: Boolean(row?.paddle_customer_id),
-        hasPaddleSubscription: Boolean(row?.paddle_subscription_id),
+        isLifetime,
+        hasPaddleCustomer: !isLifetime && Boolean(row?.paddle_customer_id),
+        hasPaddleSubscription: !isLifetime && Boolean(row?.paddle_subscription_id),
         limits,
         usage,
         lockedIds,

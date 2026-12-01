@@ -78,6 +78,7 @@ export function SettingsView() {
     trialEndsAt,
     currentPeriodEnd,
     cancelAtPeriodEnd,
+    isLifetime,
     hasPaddleCustomer,
     hasPaddleSubscription,
     limits,
@@ -564,9 +565,9 @@ export function SettingsView() {
                     {t('billing.currentPlanTitle')}
                   </h2>
                   <span className="rounded-full border border-dynamic-accent bg-dynamic-accent-subtle px-2.5 py-0.5 text-xs font-semibold text-dynamic-accent">
-                    {t(`billing.plan.${tier}` as const)}
+                    {isLifetime ? t('billing.proLifetimeVip') : t(`billing.plan.${tier}` as const)}
                   </span>
-                  {status === 'trialing' && trialEndsAt && (
+                  {!isLifetime && status === 'trialing' && trialEndsAt && (
                     <span className="rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 py-0.5 text-xs font-medium text-white tabular-nums">
                       {t('billing.trialDaysLeft').replace(
                         '{n}',
@@ -618,19 +619,21 @@ export function SettingsView() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => openUpgradeModal()}
-                style={tier === 'pro' ? undefined : { color: 'var(--accent-foreground)' }}
-                className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98] transition-all ${
-                  tier === 'pro'
-                    ? 'border border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                    : 'bg-dynamic-accent hover:opacity-90'
-                }`}
-              >
-                <Sparkles className="h-4 w-4 shrink-0" />
-                <span>{tier === 'pro' ? t('billing.managePlan') : t('billing.upgradeCta')}</span>
-              </button>
+              {!isLifetime && (
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal()}
+                  style={tier === 'pro' ? undefined : { color: 'var(--accent-foreground)' }}
+                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold active:scale-[0.98] transition-all ${
+                    tier === 'pro'
+                      ? 'border border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                      : 'bg-dynamic-accent hover:opacity-90'
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span>{tier === 'pro' ? t('billing.managePlan') : t('billing.upgradeCta')}</span>
+                </button>
+              )}
             </div>
           </div>
 

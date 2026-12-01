@@ -274,3 +274,4 @@ export async function sendAccountDeletedEmail(params: {
 
   await sendResendEmail(params.to, subject, html);
 }
+

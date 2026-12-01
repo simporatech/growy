@@ -184,7 +184,7 @@ begin
     returning * into v_sub;
   end if;
 
-  if v_sub.plan_tier = 'pro' and v_sub.status in ('active', 'trialing') then
+  if v_sub.is_lifetime or (v_sub.plan_tier = 'pro' and v_sub.status in ('active', 'trialing')) then
     v_limit := null;
   elsif v_sub.plan_tier = 'plus' and v_sub.status in ('active', 'trialing') then
     v_limit := 50;
@@ -216,7 +216,8 @@ alter table public.user_subscriptions
   add column if not exists grace_period_ends_at timestamptz,
   add column if not exists last_renewal_reminder_for timestamptz,
   add column if not exists last_active_at timestamptz not null default now(),
-  add column if not exists inactivity_warning_sent_at timestamptz;
+  add column if not exists inactivity_warning_sent_at timestamptz,
+  add column if not exists is_lifetime boolean not null default false;
 
 -- Secure RPC to record user activity on login/sync and clear inactivity warnings
 create or replace function public.touch_user_activity()

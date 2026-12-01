@@ -804,6 +804,7 @@ export const en = {
   'billing.cancelModalConfirm': 'Confirm Cancellation',
   'billing.graceBannerText': 'Payment failed — Update your payment method within {n} days to keep your paid plan.',
   'billing.updatePaymentMethod': 'Update Payment Method',
+  'billing.proLifetimeVip': 'Pro · Lifetime VIP',
   'legal.terms': 'Terms of Service',
   'legal.privacy': 'Privacy Policy',
   'legal.refund': 'Refund Policy',

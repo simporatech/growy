@@ -2,6 +2,13 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-01
+- **Filter Bar Layout Alignment & Lifetime VIP Plan Support (`is_lifetime`):**
+  - Standardized responsive filter dropdown wrappers (`w-full lg:w-auto`) and mobile/tablet grid alignment across `AccountsView.tsx`, `TransactionsView.tsx`, `BudgetsView.tsx`, `SubscriptionsView.tsx`, and `LoansView.tsx`.
+  - Added `is_lifetime boolean default false` to `public.user_subscriptions` and updated `increment_ai_usage()` in `supabase/schema.sql`.
+  - Protected `is_lifetime` and `paddle_subscription_id LIKE 'lifetime_%'` rows from expiration, renewal reminders, grace-period downgrades, inactivity auto-deletion, and webhook overwrites in `subscription-cron/index.ts` and `paddle-webhook/index.ts`.
+  - Updated `SubscriptionContext.tsx`, `deviceSession.ts`, `AppShell.tsx`, `SettingsView.tsx`, `en.ts`, and `es.ts` to display **`Pro · Lifetime VIP`** (`Pro · VIP Vitalicio`) with no renewal date, cancellation, or billing portal buttons.
+
 ## 2026-11-30
 - **Subscription Lifecycle, Billing Portal, Resend Emails, 7-Day Grace Period & 90-Day Retention:**
   - Extended `public.user_subscriptions` in `supabase/schema.sql` with `cancel_at_period_end`, `canceled_at`, `grace_period_ends_at`, `last_renewal_reminder_for`, `last_active_at`, `inactivity_warning_sent_at`, and `public.touch_user_activity()` RPC.

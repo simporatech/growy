@@ -132,12 +132,20 @@ export async function fetchEffectiveMaxDevices(userId: string): Promise<number> 
   }
   const { data, error } = await supabase
     .from('user_subscriptions')
-    .select('plan_tier, status')
+    .select('plan_tier, status, is_lifetime, paddle_subscription_id')
     .eq('user_id', userId)
-    .maybeSingle<{ plan_tier: PlanTier; status: string }>();
+    .maybeSingle<{
+      plan_tier: PlanTier;
+      status: string;
+      is_lifetime?: boolean;
+      paddle_subscription_id?: string | null;
+    }>();
 
   if (error || !data) {
     return getPlanLimits('free').maxDevices;
+  }
+  if (data.is_lifetime || data.paddle_subscription_id?.startsWith('lifetime_')) {
+    return getPlanLimits('pro').maxDevices;
   }
   const activeTier: PlanTier =
     data.status === 'active' || data.status === 'trialing' ? data.plan_tier : 'free';

@@ -98,6 +98,22 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: 'Missing user_id' }), { status: 400 });
   }
 
+  const { data: existingSub } = await supabase
+    .from('user_subscriptions')
+    .select('is_lifetime, paddle_subscription_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (
+    existingSub?.is_lifetime ||
+    existingSub?.paddle_subscription_id?.startsWith('lifetime_')
+  ) {
+    return new Response(
+      JSON.stringify({ received: true, skipped: 'lifetime_vip_protected' }),
+      { status: 200 }
+    );
+  }
+
   const mapped = resolveTierFromPrice(priceId);
   const isCanceled = eventType === 'subscription.canceled' || rawStatus === 'canceled';
   const isPastDue = eventType === 'subscription.past_due' || rawStatus === 'past_due';

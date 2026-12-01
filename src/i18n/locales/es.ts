@@ -806,6 +806,7 @@ export const es: Record<TranslationKey, string> = {
   'billing.cancelModalConfirm': 'Confirmar cancelación',
   'billing.graceBannerText': 'Falló el pago — Actualiza tu método de pago en los próximos {n} días para mantener tu plan.',
   'billing.updatePaymentMethod': 'Actualizar método de pago',
+  'billing.proLifetimeVip': 'Pro · VIP Vitalicio',
   'legal.terms': 'Términos de servicio',
   'legal.privacy': 'Política de privacidad',
   'legal.refund': 'Política de reembolsos',

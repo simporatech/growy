@@ -71,7 +71,7 @@ function GlassSelectDropdown({
   const activeOption = options.find((o) => o.id === value) ?? options[0];
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative w-full lg:w-auto shrink-0">
       <button
         type="button"
         onClick={() => setOpen(true)}

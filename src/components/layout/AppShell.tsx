@@ -136,8 +136,16 @@ function SidebarTooltip({ label, show }: { label: string; show: boolean }) {
 export function AppShell() {
   const { user, syncStatus, signOut, updateUserPreferences, applyAutoBilling } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
-  const { tier, status, trialDaysLeft, graceDaysLeft, lockedIds, openUpgradeModal, openBillingPortal } =
-    useSubscription();
+  const {
+    tier,
+    status,
+    trialDaysLeft,
+    graceDaysLeft,
+    isLifetime,
+    lockedIds,
+    openUpgradeModal,
+    openBillingPortal,
+  } = useSubscription();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [logoSrc, setLogoSrc] = useState('/assets/brand/growy-logo.svg');
@@ -213,12 +221,14 @@ export function AppShell() {
   const isMoreActive =
     mobileMoreOpen || ['budgets', 'subscriptions', 'loans', 'settings'].includes(activeTab);
 
-  const planBadgeLabel =
-    tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
+  const planBadgeLabel = isLifetime
+    ? t('billing.proLifetimeVip')
+    : tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
       ? t('billing.pillProTrial').replace('{n}', String(trialDaysLeft))
       : t(`billing.plan.${tier}` as const);
-  const planBadgeCompact =
-    tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
+  const planBadgeCompact = isLifetime
+    ? t('billing.proLifetimeVip')
+    : tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
       ? `${t('billing.plan.pro')} · ${trialDaysLeft}d`
       : t(`billing.plan.${tier}` as const);
 
