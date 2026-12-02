@@ -72,12 +72,12 @@ function GlassFilterDropdown({
   const activeOption = options.find((o) => o.id === value) ?? options[0];
 
   return (
-    <div className="relative w-full lg:w-auto shrink-0">
+    <div className="relative w-auto sm:w-full lg:w-auto shrink-0">
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={open}
-        className={`w-full h-11 flex items-center justify-between gap-2.5 rounded-xl border px-3.5 text-sm font-medium backdrop-blur-xl transition-all active:scale-[0.98] ${
+        className={`w-auto sm:w-full h-11 flex items-center justify-between gap-2.5 rounded-xl border px-3.5 text-sm font-medium backdrop-blur-xl transition-all active:scale-[0.98] whitespace-nowrap ${
           isFiltered
             ? 'bg-dynamic-accent-soft border-dynamic-accent text-white'
             : 'bg-[#333333]/35 border-white/[0.08] text-white hover:border-white/[0.16]'
@@ -657,7 +657,7 @@ export function SubscriptionsView({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 xl:flex items-center gap-3">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-5 xl:flex xl:flex-wrap sm:gap-3">
               <GlassFilterDropdown
                 icon={Layers}
                 value={kindFilter}
@@ -690,8 +690,8 @@ export function SubscriptionsView({
                 isFiltered={accountFilter !== 'all'}
               />
 
-              <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-1">
-                <div className="flex-1">
+              <div className="flex items-center gap-2 shrink-0 sm:col-span-2 lg:col-span-1">
+                <div className="sm:flex-1">
                   <GlassFilterDropdown
                     icon={ArrowUpDown}
                     value={sortBy}

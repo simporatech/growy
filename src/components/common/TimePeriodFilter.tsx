@@ -43,12 +43,12 @@ export function TimePeriodFilter({
   const isFiltered = value.preset !== defaultPreset;
 
   return (
-    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full sm:w-auto">
+    <div className="flex flex-row flex-wrap items-center gap-2.5 w-auto">
       <button
         type="button"
         onClick={() => setModalOpen(true)}
         aria-expanded={modalOpen}
-        className={`h-11 w-full sm:w-auto inline-flex items-center justify-between gap-2 rounded-xl backdrop-blur-xl border px-3.5 text-sm font-medium transition-all active:scale-[0.98] ${
+        className={`h-11 w-auto inline-flex items-center justify-between gap-2 rounded-xl backdrop-blur-xl border px-3.5 text-sm font-medium transition-all active:scale-[0.98] whitespace-nowrap ${
           isFiltered
             ? 'bg-dynamic-accent-subtle border-dynamic-accent text-white'
             : 'bg-[#333333]/35 border-white/[0.08] text-white hover:border-white/[0.18]'

@@ -221,6 +221,15 @@ export function AppShell() {
   const isMoreActive =
     mobileMoreOpen || ['budgets', 'subscriptions', 'loans', 'settings'].includes(activeTab);
 
+  useEffect(() => {
+    if (!mobileMoreOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileMoreOpen]);
+
   const planBadgeLabel = isLifetime
     ? t('billing.proLifetimeVip')
     : tier === 'pro' && status === 'trialing' && trialDaysLeft !== null
@@ -536,7 +545,7 @@ export function AppShell() {
         </motion.aside>
 
         {/* Mobile Sticky Glass Top Header */}
-        <header className="sticky top-0 z-40 lg:hidden h-14 px-4 flex items-center justify-between bg-[#1A1A1C]/80 backdrop-blur-xl border-b border-white/[0.08] shrink-0">
+        <header className="sticky top-0 z-40 lg:hidden min-h-14 pt-[env(safe-area-inset-top)] px-4 flex items-center justify-between bg-[#1A1A1C]/80 backdrop-blur-xl border-b border-white/[0.08] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={logoSrc}
@@ -616,7 +625,7 @@ export function AppShell() {
         {/* Main Content Canvas */}
         <main
           style={{ scrollbarGutter: 'stable' }}
-          className="relative z-10 flex-1 min-w-0 min-h-0 lg:h-screen overflow-y-auto overflow-x-hidden custom-scrollbar px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8"
+          className="relative z-10 flex-1 min-w-0 min-h-0 lg:h-screen overflow-y-auto overflow-x-clip custom-scrollbar px-4 sm:px-6 lg:px-8 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:py-8"
         >
           <div className="mx-auto max-w-7xl w-full">
             {status === 'past_due' && graceDaysLeft !== null && graceDaysLeft > 0 && (

@@ -25,7 +25,7 @@ export function LegalPage({ doc }: LegalPageProps) {
   };
 
   return (
-    <div className="ambient-bg min-h-screen text-white px-4 py-8 sm:py-12">
+    <div className="ambient-bg min-h-screen text-white px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] sm:py-12">
       <div className="mx-auto max-w-3xl space-y-6">
         {/* Top Bar: Back + Logo + Language Toggle */}
         <header className="flex flex-wrap items-center justify-between gap-3">

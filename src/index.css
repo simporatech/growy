@@ -13,7 +13,7 @@
     color-scheme: dark;
     background-color: #1A1A1C;
     color: #FFFFFF;
-    overflow-x: hidden;
+    overflow-x: clip;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
   }
@@ -22,10 +22,16 @@
     margin: 0;
     min-height: 100vh;
     background-color: #1A1A1C;
-    overflow-x: hidden;
+    overflow-x: clip;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
   }
 
   * {
@@ -108,6 +114,15 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* Prevent iOS Safari / mobile browser auto-zoom on input focus */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

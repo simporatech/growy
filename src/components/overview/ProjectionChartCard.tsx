@@ -162,7 +162,7 @@ export function ProjectionChartCard({
                     setHorizon(tab.id);
                     setHoverIdx(null);
                   }}
-                  className={`min-h-[36px] rounded-lg px-3.5 text-xs font-semibold transition-all ${
+                  className={`min-h-[44px] sm:min-h-[36px] rounded-lg px-3.5 text-xs font-semibold transition-all ${
                     active
                       ? 'bg-dynamic-accent-soft border border-dynamic-accent text-white'
                       : 'text-[#B8B8BE] hover:text-white'

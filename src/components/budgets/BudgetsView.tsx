@@ -72,12 +72,12 @@ function GlassSelectDropdown({
   const activeOption = options.find((o) => o.id === value) ?? options[0];
 
   return (
-    <div className="relative w-full lg:w-auto shrink-0">
+    <div className="relative w-auto sm:w-full lg:w-auto shrink-0">
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-expanded={open}
-        className={`w-full lg:w-auto h-11 inline-flex items-center justify-between gap-2 rounded-xl backdrop-blur-xl border px-3.5 text-sm font-medium transition-all active:scale-[0.98] ${
+        className={`w-auto sm:w-full lg:w-auto h-11 inline-flex items-center justify-between gap-2 rounded-xl backdrop-blur-xl border px-3.5 text-sm font-medium transition-all active:scale-[0.98] whitespace-nowrap ${
           isFiltered
             ? 'bg-dynamic-accent-subtle border-dynamic-accent text-white'
             : 'bg-[#333333]/35 border-white/[0.08] text-white hover:border-white/[0.18]'
@@ -679,12 +679,14 @@ export function BudgetsView() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3">
-              <TimePeriodFilter
-                value={periodValue}
-                onChange={setPeriodValue}
-                defaultPreset="this_month"
-              />
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex sm:flex-wrap sm:gap-3">
+              <div className="shrink-0">
+                <TimePeriodFilter
+                  value={periodValue}
+                  onChange={setPeriodValue}
+                  defaultPreset="this_month"
+                />
+              </div>
 
               <GlassSelectDropdown
                 icon={Filter}
@@ -694,8 +696,8 @@ export function BudgetsView() {
                 isFiltered={statusFilter !== 'all'}
               />
 
-              <div className="flex items-center gap-2">
-                <div className="flex-1">
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="sm:flex-1">
                   <GlassSelectDropdown
                     icon={ArrowUpDown}
                     value={sortBy}

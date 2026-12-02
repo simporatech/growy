@@ -231,7 +231,7 @@ export function GlassDatePicker({ label, value, onChange, inlineLabel }: GlassDa
                       type="button"
                       onClick={handlePrev}
                       aria-label="Previous"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white active:scale-95 transition-all"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white active:scale-95 transition-all"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -253,7 +253,7 @@ export function GlassDatePicker({ label, value, onChange, inlineLabel }: GlassDa
                       type="button"
                       onClick={handleNext}
                       aria-label="Next"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white active:scale-95 transition-all"
+                      className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white active:scale-95 transition-all"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>

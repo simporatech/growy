@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-02
+- **Comprehensive Mobile UX/UI Standardization (`360px`–`430px` / iOS Safari & Android Chrome PWA):**
+  - **Safe Areas & Viewport Stability (`index.css`, `AppShell.tsx`, `LegalPage.tsx`):** Replaced `overflow-x: hidden` with `overflow-x: clip` (preserving sticky headers without horizontal overflow), added `pt-[env(safe-area-inset-top)]` on the mobile sticky header, `pb-[calc(6rem+env(safe-area-inset-bottom))]` on `<main>`, body scroll lock for the mobile More bottom sheet, and `touch-action: manipulation` on interactive controls.
+  - **Zero iOS Auto-Zoom & 44px Touch Targets (`index.css`, `GlassDatePicker.tsx`, `ProjectionChartCard.tsx`):** Enforced `font-size: 16px` for `<input>`, `<select>`, and `<textarea>` on `< 768px` viewports and upgraded calendar/chart controls to minimum `44px` (`h-11`) mobile tap targets.
+  - **Horizontal Mobile Filter Bars (`AccountsView`, `TransactionsView`, `BudgetsView`, `SubscriptionsView`, `LoansView`, `TimePeriodFilter`):** Standardized mobile filter & sort strips into a full-width search bar above a horizontally scrollable single-row pill strip (`overflow-x-auto no-scrollbar`) instead of multi-row vertical stacks.
 - **Filter/Sort Bar Fixes & Universal Alphabetical Ordering (`sortUtils.ts`):**
   - Fixed `AccountsView.tsx` sort state disconnect (`sortBy` / `sortDirection` now use reactive `useState` synced with both `viewFilters.accounts` and `accountsSortBy`/`accountsSortDirection`, immediately re-sorting on change).
   - Enforced default sort rules: **Transactions** default to **Date (Newest first)** (`date` desc), while **Accounts**, **Budgets & Goals**, **Recurring Rules**, and **Loans** (added `name` sort option + `loans.sort.name`) default to **Alphabetical (A → Z)** using locale-aware `compareAlpha`.
