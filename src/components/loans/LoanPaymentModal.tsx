@@ -13,6 +13,7 @@ import { AccountIconBadge } from '../accounts/AccountIconBadge';
 import { CategoryIconBadge } from '../budgets/CategoryIconBadge';
 import { GlassDatePicker } from '../common/GlassDatePicker';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { sortOptionsAlpha } from '../../utils/sortUtils';
 
 interface LoanPaymentModalProps {
   loan: Loan | null;
@@ -123,34 +124,38 @@ export function LoanPaymentModal({
 
   const interestCategoryOptions = useMemo(
     () =>
-      matchingInterestCategories.map((cat) => ({
-        id: cat.id,
-        label: cat.name,
-        icon: <CategoryIconBadge iconId={cat.iconId} color={cat.color} size="sm" />,
-      })),
+      sortOptionsAlpha(
+        matchingInterestCategories.map((cat) => ({
+          id: cat.id,
+          label: cat.name,
+          icon: <CategoryIconBadge iconId={cat.iconId} color={cat.color} size="sm" />,
+        }))
+      ),
     [matchingInterestCategories]
   );
 
   const accountOptions = useMemo(
     () =>
-      accounts.map((acc) => {
-        const bal = accountBalances.get(acc.id) ?? acc.initialBalance;
-        return {
-          id: acc.id,
-          label: acc.name,
-          badge: acc.currency,
-          subtitle: formatCurrencyAmount(bal, acc.currency),
-          icon: (
-            <AccountIconBadge
-              iconId={acc.iconId}
-              color={acc.color}
-              accountType={acc.type}
-              size="sm"
-            />
-          ),
-          keywords: [acc.name, acc.currency],
-        };
-      }),
+      sortOptionsAlpha(
+        accounts.map((acc) => {
+          const bal = accountBalances.get(acc.id) ?? acc.initialBalance;
+          return {
+            id: acc.id,
+            label: acc.name,
+            badge: acc.currency,
+            subtitle: formatCurrencyAmount(bal, acc.currency),
+            icon: (
+              <AccountIconBadge
+                iconId={acc.iconId}
+                color={acc.color}
+                accountType={acc.type}
+                size="sm"
+              />
+            ),
+            keywords: [acc.name, acc.currency],
+          };
+        })
+      ),
     [accounts, accountBalances]
   );
 

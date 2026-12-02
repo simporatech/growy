@@ -54,6 +54,7 @@ import { formatDateYYYYMMDD } from '../../utils/localeDetection';
 import { TransactionModal } from './TransactionModal';
 import { TransactionRow } from './TransactionRow';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { compareAlpha, sortOptionsAlpha } from '../../utils/sortUtils';
 
 interface DropdownOption {
   id: string;
@@ -300,12 +301,12 @@ export function TransactionsView({
         const bCat =
           (b.categoryId ? categoryMap.get(b.categoryId)?.name : b.category) ??
           t('transactions.type.transfer');
-        return aCat.localeCompare(bCat) * dir;
+        return compareAlpha(aCat, bCat) * dir;
       }
       if (sortBy === 'account') {
         const aAcc = accountMap.get(a.accountId)?.name ?? '';
         const bAcc = accountMap.get(b.accountId)?.name ?? '';
-        return aAcc.localeCompare(bAcc) * dir;
+        return compareAlpha(aAcc, bAcc) * dir;
       }
       return 0;
     });
@@ -376,33 +377,46 @@ export function TransactionsView({
   }, [filteredAndSortedTransactions, locale, t]);
 
   const typeOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('transactions.filter.allTypes') },
-      { id: 'expense', label: t('transactions.filter.expenses') },
-      { id: 'income', label: t('transactions.filter.income') },
-      { id: 'transfer', label: t('transactions.filter.transfers') },
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('transactions.filter.allTypes') },
+          { id: 'expense', label: t('transactions.filter.expenses') },
+          { id: 'income', label: t('transactions.filter.income') },
+          { id: 'transfer', label: t('transactions.filter.transfers') },
+        ],
+        ['all']
+      ),
     [t]
   );
 
   const accountOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('transactions.filter.allAccounts') },
-      ...accounts.map((a) => ({ id: a.id, label: `${a.name} (${a.currency})` })),
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('transactions.filter.allAccounts') },
+          ...accounts.map((a) => ({ id: a.id, label: `${a.name} (${a.currency})` })),
+        ],
+        ['all']
+      ),
     [accounts, t]
   );
 
   const categoryOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('transactions.filter.allCategories') },
-      ...categories.map((c) => ({ id: c.id, label: c.name })),
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('transactions.filter.allCategories') },
+          ...categories.map((c) => ({ id: c.id, label: c.name })),
+        ],
+        ['all']
+      ),
     [categories, t]
   );
 
   const sortOptions: DropdownOption[] = useMemo(
-    () => SORT_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) })),
+    () =>
+      sortOptionsAlpha(SORT_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) }))),
     [t]
   );
 

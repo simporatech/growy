@@ -150,8 +150,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   currency: 'USD',
   language: 'en',
   sidebarCollapsed: false,
-  accountsSortBy: 'createdAt',
-  accountsSortDirection: 'desc',
+  accountsSortBy: 'name',
+  accountsSortDirection: 'asc',
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -217,11 +217,11 @@ function normalizeSortOption(val: unknown): AccountsSortOption {
   if (val === 'highest_balance') return 'balance';
   return typeof val === 'string' && VALID_SORT_OPTIONS.has(val as AccountsSortOption)
     ? (val as AccountsSortOption)
-    : 'createdAt';
+    : 'name';
 }
 
 function normalizeSortDirection(val: unknown): SortDirection {
-  return val === 'asc' || val === 'desc' ? val : 'desc';
+  return val === 'asc' || val === 'desc' ? val : 'asc';
 }
 
 function toPublicProfile(record: StoredUserRecord): UserProfile {

@@ -33,6 +33,7 @@ import { AccountIconBadge } from '../accounts/AccountIconBadge';
 import { CategoryIconBadge } from '../budgets/CategoryIconBadge';
 import { GlassDatePicker } from '../common/GlassDatePicker';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { sortOptionsAlpha } from '../../utils/sortUtils';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
@@ -87,24 +88,26 @@ function AccountPortalDropdown({
 
   const options = useMemo(
     () =>
-      accounts.map((acc) => {
-        const bal = balances.get(acc.id) ?? acc.initialBalance;
-        return {
-          id: acc.id,
-          label: acc.name,
-          badge: acc.currency,
-          subtitle: formatCurrencyAmount(bal, acc.currency),
-          icon: (
-            <AccountIconBadge
-              iconId={acc.iconId}
-              color={acc.color}
-              accountType={acc.type}
-              size="sm"
-            />
-          ),
-          keywords: [acc.name, acc.currency],
-        };
-      }),
+      sortOptionsAlpha(
+        accounts.map((acc) => {
+          const bal = balances.get(acc.id) ?? acc.initialBalance;
+          return {
+            id: acc.id,
+            label: acc.name,
+            badge: acc.currency,
+            subtitle: formatCurrencyAmount(bal, acc.currency),
+            icon: (
+              <AccountIconBadge
+                iconId={acc.iconId}
+                color={acc.color}
+                accountType={acc.type}
+                size="sm"
+              />
+            ),
+            keywords: [acc.name, acc.currency],
+          };
+        })
+      ),
     [accounts, balances]
   );
 
@@ -216,17 +219,21 @@ export function SubscriptionModal({
   );
 
   const loanOptions = useMemo(
-    () => [
-      { id: '', label: t('subModal.linkedLoanNone') },
-      ...availableLoans.map((loan) => ({
-        id: loan.id,
-        label: loan.counterparty ? `${loan.title} · ${loan.counterparty}` : loan.title,
-        subtitle: `${formatCurrencyAmount(getLoanRemaining(loan), loan.currency)} · ${t(
-          `loans.direction.${loan.direction}` as 'loans.direction.payable'
-        )}`,
-        icon: <HandCoins className="h-4 w-4 text-dynamic-accent" />,
-      })),
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: '', label: t('subModal.linkedLoanNone') },
+          ...availableLoans.map((loan) => ({
+            id: loan.id,
+            label: loan.counterparty ? `${loan.title} · ${loan.counterparty}` : loan.title,
+            subtitle: `${formatCurrencyAmount(getLoanRemaining(loan), loan.currency)} · ${t(
+              `loans.direction.${loan.direction}` as 'loans.direction.payable'
+            )}`,
+            icon: <HandCoins className="h-4 w-4 text-dynamic-accent" />,
+          })),
+        ],
+        ['']
+      ),
     [availableLoans, t]
   );
 
@@ -350,11 +357,13 @@ export function SubscriptionModal({
 
   const categoryOptions = useMemo(
     () =>
-      matchingCategories.map((cat) => ({
-        id: cat.id,
-        label: cat.name,
-        icon: <CategoryIconBadge iconId={cat.iconId} color={cat.color} size="sm" />,
-      })),
+      sortOptionsAlpha(
+        matchingCategories.map((cat) => ({
+          id: cat.id,
+          label: cat.name,
+          icon: <CategoryIconBadge iconId={cat.iconId} color={cat.color} size="sm" />,
+        }))
+      ),
     [matchingCategories]
   );
 

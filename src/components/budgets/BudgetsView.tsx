@@ -46,6 +46,7 @@ import {
 import { BudgetCard } from './BudgetCard';
 import { CategoryModal } from './CategoryModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { compareAlpha, sortOptionsAlpha } from '../../utils/sortUtils';
 
 interface DropdownOption {
   id: string;
@@ -155,10 +156,10 @@ export function BudgetsView() {
     customEnd: savedBudgetFilters?.customEnd,
   });
   const [sortBy, setSortBy] = useState<BudgetsSortOption>(
-    (savedBudgetFilters?.sortBy as BudgetsSortOption) ?? 'createdAt'
+    (savedBudgetFilters?.sortBy as BudgetsSortOption) ?? 'name'
   );
   const [sortDirection, setSortDirection] = useState<SortDirection>(
-    savedBudgetFilters?.sortDirection ?? 'desc'
+    savedBudgetFilters?.sortDirection ?? 'asc'
   );
 
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -298,7 +299,7 @@ export function BudgetsView() {
         return (aTime - bTime) * dir;
       }
       if (sortBy === 'name') {
-        return a.category.name.localeCompare(b.category.name) * dir;
+        return compareAlpha(a.category.name, b.category.name) * dir;
       }
       if (sortBy === 'target') {
         return (a.metrics.target - b.metrics.target) * dir;
@@ -315,22 +316,29 @@ export function BudgetsView() {
 
   const statusFilterOptions: DropdownOption[] = useMemo(() => {
     if (activeKind === 'expense') {
-      return [
-        { id: 'all', label: t('budgets.filter.allStatuses') },
-        { id: 'on_track', label: `${t('budgets.status.on_track')} (<80%)` },
-        { id: 'near_limit', label: `${t('budgets.status.near_limit')} (80–100%)` },
-        { id: 'exceeded', label: `${t('budgets.status.exceeded')} (>100%)` },
-      ];
+      return sortOptionsAlpha(
+        [
+          { id: 'all', label: t('budgets.filter.allStatuses') },
+          { id: 'on_track', label: `${t('budgets.status.on_track')} (<80%)` },
+          { id: 'near_limit', label: `${t('budgets.status.near_limit')} (80–100%)` },
+          { id: 'exceeded', label: `${t('budgets.status.exceeded')} (>100%)` },
+        ],
+        ['all']
+      );
     }
-    return [
-      { id: 'all', label: t('budgets.filter.allStatuses') },
-      { id: 'in_progress', label: `${t('budgets.status.in_progress')} (<100%)` },
-      { id: 'reached', label: `${t('budgets.health.achieved')} (>=100%)` },
-    ];
+    return sortOptionsAlpha(
+      [
+        { id: 'all', label: t('budgets.filter.allStatuses') },
+        { id: 'in_progress', label: `${t('budgets.status.in_progress')} (<100%)` },
+        { id: 'reached', label: `${t('budgets.health.achieved')} (>=100%)` },
+      ],
+      ['all']
+    );
   }, [activeKind, t]);
 
   const sortDropdownOptions: DropdownOption[] = useMemo(
-    () => SORT_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) })),
+    () =>
+      sortOptionsAlpha(SORT_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) }))),
     [t]
   );
 
@@ -693,7 +701,7 @@ export function BudgetsView() {
                     value={sortBy}
                     options={sortDropdownOptions}
                     onChange={(id) => setSortBy(id as BudgetsSortOption)}
-                    isFiltered={sortBy !== 'createdAt'}
+                    isFiltered={sortBy !== 'name'}
                   />
                 </div>
                 <button

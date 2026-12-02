@@ -22,6 +22,7 @@ import {
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, AccountType } from '../../types/finance';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { sortOptionsAlpha } from '../../utils/sortUtils';
 import { GlassColorPicker } from '../settings/GlassColorPicker';
 import { AccountIconBadge } from './AccountIconBadge';
 
@@ -95,14 +96,16 @@ export function AccountModal({ isOpen, editingAccount, onClose, onSave }: Accoun
 
   const typeOptions = useMemo(
     () =>
-      ACCOUNT_TYPES.map((item) => {
-        const Icon = item.icon;
-        return {
-          id: item.type,
-          label: t(`accounts.type.${item.type}` as const),
-          icon: <Icon className="text-dynamic-accent h-4 w-4" />,
-        };
-      }),
+      sortOptionsAlpha(
+        ACCOUNT_TYPES.map((item) => {
+          const Icon = item.icon;
+          return {
+            id: item.type,
+            label: t(`accounts.type.${item.type}` as const),
+            icon: <Icon className="text-dynamic-accent h-4 w-4" />,
+          };
+        })
+      ),
     [t]
   );
 
@@ -111,13 +114,15 @@ export function AccountModal({ isOpen, editingAccount, onClose, onSave }: Accoun
 
   const currencyOptions = useMemo(
     () =>
-      SUPPORTED_CURRENCIES.map((c) => ({
-        id: c.code,
-        label: c.code,
-        subtitle: c.name,
-        badge: c.symbol,
-        keywords: [c.code, c.name, c.symbol],
-      })),
+      sortOptionsAlpha(
+        SUPPORTED_CURRENCIES.map((c) => ({
+          id: c.code,
+          label: c.code,
+          subtitle: c.name,
+          badge: c.symbol,
+          keywords: [c.code, c.name, c.symbol],
+        }))
+      ),
     []
   );
 

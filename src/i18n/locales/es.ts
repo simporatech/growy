@@ -519,6 +519,7 @@ export const es: Record<TranslationKey, string> = {
   'loans.filter.active': 'Activos',
   'loans.filter.settled': 'Saldados',
   'loans.filter.overdue': 'Vencidos',
+  'loans.sort.name': 'Nombre',
   'loans.sort.dueDate': 'Fecha límite',
   'loans.sort.remaining': 'Saldo pendiente',
   'loans.sort.progress': 'Progreso (%)',

@@ -46,6 +46,7 @@ import {
 import { SubscriptionCard } from './SubscriptionCard';
 import { SubscriptionModal } from './SubscriptionModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { compareAlpha, sortOptionsAlpha } from '../../utils/sortUtils';
 
 interface DropdownOption {
   id: string;
@@ -168,7 +169,7 @@ export function SubscriptionsView({
   );
   const [accountFilter, setAccountFilter] = useState(savedFilters?.accountFilter ?? 'all');
   const [sortBy, setSortBy] = useState<SubscriptionsSortOption>(
-    savedFilters?.sortBy ?? 'nextBillingDate'
+    savedFilters?.sortBy ?? 'name'
   );
   const [sortDirection, setSortDirection] = useState<SortDirection>(
     savedFilters?.sortDirection ?? 'asc'
@@ -302,7 +303,7 @@ export function SubscriptionsView({
         return (valA - valB) * dir;
       }
       if (sortBy === 'name') {
-        return a.name.localeCompare(b.name) * dir;
+        return compareAlpha(a.name, b.name) * dir;
       }
       if (sortBy === 'frequency') {
         return (FREQUENCY_ORDER[a.frequency] - FREQUENCY_ORDER[b.frequency]) * dir;
@@ -323,50 +324,68 @@ export function SubscriptionsView({
   ]);
 
   const kindDropdownOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('subs.filter.allTypes') },
-      { id: 'expense', label: t('subs.typeShort.expense') },
-      { id: 'income', label: t('subs.typeShort.income') },
-      { id: 'transfer', label: t('subs.typeShort.transfer') },
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('subs.filter.allTypes') },
+          { id: 'expense', label: t('subs.typeShort.expense') },
+          { id: 'income', label: t('subs.typeShort.income') },
+          { id: 'transfer', label: t('subs.typeShort.transfer') },
+        ],
+        ['all']
+      ),
     [t]
   );
 
   const statusDropdownOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('subs.filter.allStatuses') },
-      { id: 'active', label: t('subs.filter.active') },
-      { id: 'paused', label: t('subs.filter.paused') },
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('subs.filter.allStatuses') },
+          { id: 'active', label: t('subs.filter.active') },
+          { id: 'paused', label: t('subs.filter.paused') },
+        ],
+        ['all']
+      ),
     [t]
   );
 
   const frequencyDropdownOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('subs.filter.allFrequencies') },
-      { id: 'weekly', label: t('subs.freq.weekly') },
-      { id: 'biweekly', label: t('subs.freq.biweekly') },
-      { id: 'monthly', label: t('subs.freq.monthly') },
-      { id: 'quarterly', label: t('subs.freq.quarterly') },
-      { id: 'annual', label: t('subs.freq.annual') },
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('subs.filter.allFrequencies') },
+          { id: 'weekly', label: t('subs.freq.weekly') },
+          { id: 'biweekly', label: t('subs.freq.biweekly') },
+          { id: 'monthly', label: t('subs.freq.monthly') },
+          { id: 'quarterly', label: t('subs.freq.quarterly') },
+          { id: 'annual', label: t('subs.freq.annual') },
+        ],
+        ['all']
+      ),
     [t]
   );
 
   const accountDropdownOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('subs.filter.allAccounts') },
-      ...accounts.map((a) => ({ id: a.id, label: `${a.name} (${a.currency})` })),
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('subs.filter.allAccounts') },
+          ...accounts.map((a) => ({ id: a.id, label: `${a.name} (${a.currency})` })),
+        ],
+        ['all']
+      ),
     [accounts, t]
   );
 
   const sortDropdownOptions: DropdownOption[] = useMemo(
     () =>
-      SORT_OPTIONS.map((opt) => ({
-        id: opt.id,
-        label: t(opt.labelKey as 'subs.sort.nextBillingDate'),
-      })),
+      sortOptionsAlpha(
+        SORT_OPTIONS.map((opt) => ({
+          id: opt.id,
+          label: t(opt.labelKey as 'subs.sort.nextBillingDate'),
+        }))
+      ),
     [t]
   );
 
@@ -678,7 +697,7 @@ export function SubscriptionsView({
                     value={sortBy}
                     options={sortDropdownOptions}
                     onChange={(id) => setSortBy(id as SubscriptionsSortOption)}
-                    isFiltered={sortBy !== 'nextBillingDate'}
+                    isFiltered={sortBy !== 'name'}
                   />
                 </div>
                 <button

@@ -517,6 +517,7 @@ export const en = {
   'loans.filter.active': 'Active',
   'loans.filter.settled': 'Settled',
   'loans.filter.overdue': 'Overdue',
+  'loans.sort.name': 'Name',
   'loans.sort.dueDate': 'Due Date',
   'loans.sort.remaining': 'Remaining Balance',
   'loans.sort.progress': 'Progress (%)',

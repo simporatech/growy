@@ -40,6 +40,7 @@ import {
 import { AccountCard } from './AccountCard';
 import { AccountModal } from './AccountModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { compareAlpha, sortOptionsAlpha } from '../../utils/sortUtils';
 
 type FilterType = 'all' | AccountType;
 
@@ -151,12 +152,14 @@ export function AccountsView() {
 
   const accounts = user?.data.accounts ?? [];
   const transactions = user?.data.transactions ?? [];
-  const sortBy: AccountsSortOption =
+  const [sortBy, setSortBy] = useState<AccountsSortOption>(
     (savedAccountsFilters?.sortBy as AccountsSortOption) ??
-    user?.preferences.accountsSortBy ??
-    'createdAt';
-  const sortDirection: SortDirection =
-    savedAccountsFilters?.sortDirection ?? user?.preferences.accountsSortDirection ?? 'desc';
+      user?.preferences.accountsSortBy ??
+      'name'
+  );
+  const [sortDirection, setSortDirection] = useState<SortDirection>(
+    savedAccountsFilters?.sortDirection ?? user?.preferences.accountsSortDirection ?? 'asc'
+  );
 
   useEffect(() => {
     const current = user?.preferences.viewFilters?.accounts;
@@ -259,15 +262,15 @@ export function AccountsView() {
         return (aTime - bTime) * dir;
       }
       if (sortBy === 'name') {
-        return a.name.localeCompare(b.name) * dir;
+        return compareAlpha(a.name, b.name) * dir;
       }
       if (sortBy === 'currency') {
-        const cmp = a.currency.localeCompare(b.currency);
-        return (cmp !== 0 ? cmp : a.name.localeCompare(b.name)) * dir;
+        const cmp = compareAlpha(a.currency, b.currency);
+        return (cmp !== 0 ? cmp : compareAlpha(a.name, b.name)) * dir;
       }
       if (sortBy === 'type') {
-        const cmp = a.type.localeCompare(b.type);
-        return (cmp !== 0 ? cmp : a.name.localeCompare(b.name)) * dir;
+        const cmp = compareAlpha(a.type, b.type);
+        return (cmp !== 0 ? cmp : compareAlpha(a.name, b.name)) * dir;
       }
       if (sortBy === 'balance') {
         const aBal = convertBetween(
@@ -297,20 +300,31 @@ export function AccountsView() {
   ]);
 
   const typeDropdownOptions: GlassDropdownOption[] = useMemo(
-    () => TYPE_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) })),
+    () =>
+      sortOptionsAlpha(
+        TYPE_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) })),
+        ['all']
+      ),
     [t]
   );
 
   const currencyDropdownOptions: GlassDropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('accounts.filter.allCurrencies') },
-      ...uniqueCurrencies.map((code) => ({ id: code, label: code })),
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('accounts.filter.allCurrencies') },
+          ...uniqueCurrencies.map((code) => ({ id: code, label: code })),
+        ],
+        ['all']
+      ),
     [uniqueCurrencies, t]
   );
 
   const sortDropdownOptions: GlassDropdownOption[] = useMemo(
-    () => SORT_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) })),
+    () =>
+      sortOptionsAlpha(
+        SORT_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey as never) }))
+      ),
     [t]
   );
 
@@ -562,19 +576,21 @@ export function AccountsView() {
                     icon={ArrowUpDown}
                     value={sortBy}
                     options={sortDropdownOptions}
-                    onChange={(id) =>
-                      updateUserPreferences({ accountsSortBy: id as AccountsSortOption })
-                    }
-                    isFiltered={sortBy !== 'createdAt'}
+                    onChange={(id) => {
+                      const next = id as AccountsSortOption;
+                      setSortBy(next);
+                      updateUserPreferences({ accountsSortBy: next });
+                    }}
+                    isFiltered={sortBy !== 'name'}
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    updateUserPreferences({
-                      accountsSortDirection: sortDirection === 'asc' ? 'desc' : 'asc',
-                    })
-                  }
+                  onClick={() => {
+                    const next: SortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+                    setSortDirection(next);
+                    updateUserPreferences({ accountsSortDirection: next });
+                  }}
                   aria-label={
                     sortDirection === 'asc' ? t('accounts.sort.asc') : t('accounts.sort.desc')
                   }

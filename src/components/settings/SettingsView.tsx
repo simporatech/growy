@@ -33,6 +33,7 @@ import { UserDeviceSession } from '../../utils/deviceSession';
 import { navigateToPath } from '../../utils/legalRoute';
 import { formatRelativeActive } from '../auth/DeviceLimitModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { sortOptionsAlpha } from '../../utils/sortUtils';
 import { GlassColorPicker } from './GlassColorPicker';
 
 const CONTAINER_VARIANTS = {
@@ -209,13 +210,15 @@ export function SettingsView() {
 
   const currencyOptions = useMemo(
     () =>
-      SUPPORTED_CURRENCIES.map((item) => ({
-        id: item.code,
-        label: `${item.code} — ${item.name}`,
-        badge: item.symbol,
-        subtitle: `1 USD = ${formatRateValue(getRateFor(item.code), item.code)} ${item.code}`,
-        keywords: [item.code, item.name, item.symbol],
-      })),
+      sortOptionsAlpha(
+        SUPPORTED_CURRENCIES.map((item) => ({
+          id: item.code,
+          label: `${item.code} — ${item.name}`,
+          badge: item.symbol,
+          subtitle: `1 USD = ${formatRateValue(getRateFor(item.code), item.code)} ${item.code}`,
+          keywords: [item.code, item.name, item.symbol],
+        }))
+      ),
     [getRateFor]
   );
 

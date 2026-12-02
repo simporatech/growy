@@ -13,6 +13,7 @@ import { AccountIconBadge } from '../accounts/AccountIconBadge';
 import { CategoryIconBadge } from '../budgets/CategoryIconBadge';
 import { GlassDatePicker } from '../common/GlassDatePicker';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { sortOptionsAlpha } from '../../utils/sortUtils';
 
 interface LoanModalProps {
   isOpen: boolean;
@@ -162,53 +163,58 @@ export function LoanModal({
   }, [isOpen, directionOpen, currencyOpen, accountOpen, categoryOpen, iconOpen, onClose]);
 
   const directionOptions = useMemo(
-    () => [
-      {
-        id: 'payable',
-        label: t('loans.filter.payable'),
-        icon: <ArrowUpRight className="text-coral h-4 w-4" />,
-      },
-      {
-        id: 'receivable',
-        label: t('loans.filter.receivable'),
-        icon: <ArrowDownLeft className="text-dynamic-accent h-4 w-4" />,
-      },
-    ],
+    () =>
+      sortOptionsAlpha([
+        {
+          id: 'payable',
+          label: t('loans.filter.payable'),
+          icon: <ArrowUpRight className="text-coral h-4 w-4" />,
+        },
+        {
+          id: 'receivable',
+          label: t('loans.filter.receivable'),
+          icon: <ArrowDownLeft className="text-dynamic-accent h-4 w-4" />,
+        },
+      ]),
     [t]
   );
 
   const currencyOptions = useMemo(
     () =>
-      SUPPORTED_CURRENCIES.map((c) => ({
-        id: c.code,
-        label: c.code,
-        subtitle: c.name,
-        badge: c.symbol,
-        keywords: [c.code, c.name, c.symbol],
-      })),
+      sortOptionsAlpha(
+        SUPPORTED_CURRENCIES.map((c) => ({
+          id: c.code,
+          label: c.code,
+          subtitle: c.name,
+          badge: c.symbol,
+          keywords: [c.code, c.name, c.symbol],
+        }))
+      ),
     []
   );
 
   const accountOptions = useMemo(
     () =>
-      accounts.map((acc) => {
-        const bal = accountBalances.get(acc.id) ?? acc.initialBalance;
-        return {
-          id: acc.id,
-          label: acc.name,
-          badge: acc.currency,
-          subtitle: formatCurrencyAmount(bal, acc.currency),
-          icon: (
-            <AccountIconBadge
-              iconId={acc.iconId}
-              color={acc.color}
-              accountType={acc.type}
-              size="sm"
-            />
-          ),
-          keywords: [acc.name, acc.currency],
-        };
-      }),
+      sortOptionsAlpha(
+        accounts.map((acc) => {
+          const bal = accountBalances.get(acc.id) ?? acc.initialBalance;
+          return {
+            id: acc.id,
+            label: acc.name,
+            badge: acc.currency,
+            subtitle: formatCurrencyAmount(bal, acc.currency),
+            icon: (
+              <AccountIconBadge
+                iconId={acc.iconId}
+                color={acc.color}
+                accountType={acc.type}
+                size="sm"
+              />
+            ),
+            keywords: [acc.name, acc.currency],
+          };
+        })
+      ),
     [accounts, accountBalances]
   );
 
@@ -242,11 +248,13 @@ export function LoanModal({
 
   const categoryOptions = useMemo(
     () =>
-      matchingCategories.map((cat) => ({
-        id: cat.id,
-        label: cat.name,
-        icon: <CategoryIconBadge iconId={cat.iconId} color={cat.color} size="sm" />,
-      })),
+      sortOptionsAlpha(
+        matchingCategories.map((cat) => ({
+          id: cat.id,
+          label: cat.name,
+          icon: <CategoryIconBadge iconId={cat.iconId} color={cat.color} size="sm" />,
+        }))
+      ),
     [matchingCategories]
   );
 

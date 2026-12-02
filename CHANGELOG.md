@@ -2,6 +2,13 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-02
+- **Filter/Sort Bar Fixes & Universal Alphabetical Ordering (`sortUtils.ts`):**
+  - Fixed `AccountsView.tsx` sort state disconnect (`sortBy` / `sortDirection` now use reactive `useState` synced with both `viewFilters.accounts` and `accountsSortBy`/`accountsSortDirection`, immediately re-sorting on change).
+  - Enforced default sort rules: **Transactions** default to **Date (Newest first)** (`date` desc), while **Accounts**, **Budgets & Goals**, **Recurring Rules**, and **Loans** (added `name` sort option + `loans.sort.name`) default to **Alphabetical (A → Z)** using locale-aware `compareAlpha`.
+  - Sorted all dropdowns and selectors alphabetically A → Z via `sortOptionsAlpha` across all 5 main views, creation/edit modals (`AccountModal`, `TransactionModal`, `SubscriptionModal`, `LoanModal`, `LoanPaymentModal`), and `SettingsView` currency selector (keeping meta-options like `All *` / `None` pinned at the top and leaving icon pickers in their curated visual order).
+  - Verified `computeOverQuotaLocks` in `plans.ts` continues to compute read-only quota locks from `createdAt` oldest-first independently of visual sorting.
+
 ## 2026-12-01
 - **Bilingual Email System (EN & ES) Across Supabase Auth & Resend Transactional Emails:**
   - Added `locale text not null default 'en' check (locale in ('en', 'es'))` and `public.set_user_locale(p_locale text)` RPC to `supabase/schema.sql` (and applied to `qixxtepmlubcchknzgbr`).

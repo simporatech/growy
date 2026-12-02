@@ -42,6 +42,7 @@ import {
   isLoanSettled,
 } from '../../utils/loanMetrics';
 import { GlassSelectModal } from '../common/GlassSelectModal';
+import { compareAlpha, sortOptionsAlpha } from '../../utils/sortUtils';
 import { LoanCard } from './LoanCard';
 import { LoanModal } from './LoanModal';
 import { LoanPaymentModal } from './LoanPaymentModal';
@@ -101,6 +102,7 @@ function GlassFilterButton({
 }
 
 const SORT_OPTIONS: { id: LoansSortOption; labelKey: string }[] = [
+  { id: 'name', labelKey: 'loans.sort.name' },
   { id: 'dueDate', labelKey: 'loans.sort.dueDate' },
   { id: 'remaining', labelKey: 'loans.sort.remaining' },
   { id: 'progress', labelKey: 'loans.sort.progress' },
@@ -148,7 +150,7 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
     savedFilters?.statusFilter ?? 'all'
   );
   const [currencyFilter, setCurrencyFilter] = useState(savedFilters?.currencyFilter ?? 'all');
-  const [sortBy, setSortBy] = useState<LoansSortOption>(savedFilters?.sortBy ?? 'dueDate');
+  const [sortBy, setSortBy] = useState<LoansSortOption>(savedFilters?.sortBy ?? 'name');
   const [sortDirection, setSortDirection] = useState<SortDirection>(
     savedFilters?.sortDirection ?? 'asc'
   );
@@ -262,6 +264,9 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
 
     const dir = sortDirection === 'asc' ? 1 : -1;
     return [...filtered].sort((a, b) => {
+      if (sortBy === 'name') {
+        return compareAlpha(a.title, b.title) * dir;
+      }
       if (sortBy === 'dueDate') {
         return a.dueDate.localeCompare(b.dueDate) * dir;
       }
@@ -293,38 +298,52 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
   ]);
 
   const directionOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('loans.filter.allDirections') },
-      { id: 'payable', label: t('loans.filter.payable') },
-      { id: 'receivable', label: t('loans.filter.receivable') },
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('loans.filter.allDirections') },
+          { id: 'payable', label: t('loans.filter.payable') },
+          { id: 'receivable', label: t('loans.filter.receivable') },
+        ],
+        ['all']
+      ),
     [t]
   );
 
   const statusOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('loans.filter.allStatuses') },
-      { id: 'active', label: t('loans.filter.active') },
-      { id: 'settled', label: t('loans.filter.settled') },
-      { id: 'overdue', label: t('loans.filter.overdue') },
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('loans.filter.allStatuses') },
+          { id: 'active', label: t('loans.filter.active') },
+          { id: 'settled', label: t('loans.filter.settled') },
+          { id: 'overdue', label: t('loans.filter.overdue') },
+        ],
+        ['all']
+      ),
     [t]
   );
 
   const currencyOptions: DropdownOption[] = useMemo(
-    () => [
-      { id: 'all', label: t('accounts.filter.allCurrencies') },
-      ...uniqueCurrencies.map((c) => ({ id: c, label: c })),
-    ],
+    () =>
+      sortOptionsAlpha(
+        [
+          { id: 'all', label: t('accounts.filter.allCurrencies') },
+          ...uniqueCurrencies.map((c) => ({ id: c, label: c })),
+        ],
+        ['all']
+      ),
     [uniqueCurrencies, t]
   );
 
   const sortDropdownOptions: DropdownOption[] = useMemo(
     () =>
-      SORT_OPTIONS.map((opt) => ({
-        id: opt.id,
-        label: t(opt.labelKey as 'loans.sort.dueDate'),
-      })),
+      sortOptionsAlpha(
+        SORT_OPTIONS.map((opt) => ({
+          id: opt.id,
+          label: t(opt.labelKey as 'loans.sort.dueDate'),
+        }))
+      ),
     [t]
   );
 
@@ -601,7 +620,7 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
                     value={sortBy}
                     options={sortDropdownOptions}
                     onChange={(id) => setSortBy(id as LoansSortOption)}
-                    isFiltered={sortBy !== 'dueDate'}
+                    isFiltered={sortBy !== 'name'}
                   />
                 </div>
                 <button

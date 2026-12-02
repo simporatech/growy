@@ -135,6 +135,7 @@ export interface Subscription {
 export type LoanDirection = 'payable' | 'receivable';
 
 export type LoansSortOption =
+  | 'name'
   | 'dueDate'
   | 'remaining'
   | 'progress'
