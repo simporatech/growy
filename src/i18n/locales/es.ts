@@ -761,12 +761,9 @@ export const es: Record<TranslationKey, string> = {
   'devices.empty': 'No hay sesiones activas registradas.',
   'devices.limitTitle': 'Límite de dispositivos alcanzado',
   'devices.limitSubtitle': 'Ya tienes sesión iniciada en {n} dispositivo(s). Cierra sesión en uno para continuar aquí.',
-  'devices.freeDataLossBadge': 'Riesgo de pérdida local',
-  'devices.freeWarningTitle': 'Tu plan Gratis admite solo 1 dispositivo y NO sincroniza en la nube.',
-  'devices.freeWarningBody': 'Todos tus registros financieros viven ÚNICAMENTE en tu otro dispositivo ({device}). Si fuerzas el cierre de sesión allá para continuar aquí, iniciarás con una cuenta vacía aquí y perderás acceso permanente a esos registros locales a menos que hayas exportado un respaldo JSON allá primero.',
-  'devices.freeAckCheckbox': 'Entiendo que mis datos en el otro dispositivo NO están en la nube y se perderán si no exporté un respaldo JSON.',
-  'devices.freeConfirmPrompt': 'Escribe {keyword} para habilitar el cierre remoto:',
-  'devices.freeUpgradeCta': 'Mejorar a Plus/Pro para sincronización y multidispositivo',
+  'devices.freeLimitSubtitle': 'Tu plan Free admite 1 dispositivo con almacenamiento solo local (sin sincronización en la nube).',
+  'devices.freeLocalNote': 'Cerrar sesión en ese dispositivo no transferirá sus datos locales a este.',
+  'devices.freeUpgradeShortCta': 'Mejorar para sincronizar',
   'devices.remoteSignedOutNotice': 'Se cerró esta sesión desde otro dispositivo.',
 
   // Billing, Plans & Legal

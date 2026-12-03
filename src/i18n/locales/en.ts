@@ -759,12 +759,9 @@ export const en = {
   'devices.empty': 'No active cloud sessions found.',
   'devices.limitTitle': 'Device Limit Reached',
   'devices.limitSubtitle': 'You are already signed in on {n} device(s). Sign out a device below to continue on this one.',
-  'devices.freeDataLossBadge': 'Local Data Loss Risk',
-  'devices.freeWarningTitle': 'Your Free plan supports 1 device and does NOT sync to the cloud.',
-  'devices.freeWarningBody': 'All your financial records currently live ONLY on your other device ({device}). If you force sign-out on that device to continue here, you will start with an empty account here and permanently lose access to those local records unless you exported a JSON backup there first.',
-  'devices.freeAckCheckbox': 'I understand my data on the other device is NOT in the cloud and will be lost if I did not export a JSON backup.',
-  'devices.freeConfirmPrompt': 'Type {keyword} to unlock remote sign-out:',
-  'devices.freeUpgradeCta': 'Upgrade to Plus/Pro for Cloud Sync & Multi-Device',
+  'devices.freeLimitSubtitle': 'Your Free plan supports 1 device with local-only storage (no cloud sync).',
+  'devices.freeLocalNote': 'Signing out that device will not transfer its local data to this device.',
+  'devices.freeUpgradeShortCta': 'Upgrade for Cloud Sync',
   'devices.remoteSignedOutNotice': 'This session was signed out from another device.',
 
   // Billing, Plans & Legal

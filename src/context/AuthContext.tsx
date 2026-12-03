@@ -30,6 +30,7 @@ import {
 import {
   convertDeferredSystemToBaseCurrency,
   ensureDeferredSystemAccount,
+  isDeferredSystemAccount,
   materializeDueDeferredTransactions,
 } from '../utils/deferredMetrics';
 import { detectUserEnvironment, formatDateYYYYMMDD } from '../utils/localeDetection';
@@ -290,6 +291,56 @@ function toPublicProfile(record: StoredUserRecord): UserProfile {
   };
 }
 
+function downloadBackupJsonForUser(profile: UserProfile): void {
+  if (typeof document === 'undefined') return;
+  const now = new Date();
+  const dateStamp = formatDateYYYYMMDD(now, profile.preferences.timezone);
+
+  const backupPayload = {
+    version: 1,
+    app: 'growy',
+    exportedAt: now.toISOString(),
+    profile: {
+      fullName: profile.fullName,
+      email: profile.email,
+      preferences: profile.preferences,
+    },
+    data: {
+      accounts: profile.data.accounts,
+      transactions: profile.data.transactions,
+      budgets: profile.data.budgets,
+      subscriptions: profile.data.subscriptions ?? [],
+      deferredPlans: profile.data.deferredPlans ?? [],
+      loans: profile.data.loans ?? [],
+    },
+  };
+
+  const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `growy-backup-${dateStamp}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function hasLocalFinancialRecords(profile: UserProfile | null): boolean {
+  if (!profile) return false;
+  const { data } = profile;
+  return (
+    data.accounts.some((a) => !isDeferredSystemAccount(a)) ||
+    data.transactions.length > 0 ||
+    data.budgets.length > 0 ||
+    (data.subscriptions?.length ?? 0) > 0 ||
+    (data.deferredPlans?.length ?? 0) > 0 ||
+    (data.loans?.length ?? 0) > 0
+  );
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -321,6 +372,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
+    }
+    if (!cloudSyncAllowedRef.current && hasLocalFinancialRecords(latestUserRef.current)) {
+      try {
+        downloadBackupJsonForUser(latestUserRef.current!);
+      } catch {
+        // Best-effort auto-backup on remote revocation
+      }
     }
     dirtyRef.current = false;
     localStorage.removeItem(SESSION_KEY);
@@ -1648,38 +1706,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const exportUserBackup = useCallback((): void => {
     if (!user) return;
-    const now = new Date();
-    const dateStamp = formatDateYYYYMMDD(now, user.preferences.timezone);
-
-    const backupPayload = {
-      version: 1,
-      app: 'growy',
-      exportedAt: now.toISOString(),
-      profile: {
-        fullName: user.fullName,
-        email: user.email,
-        preferences: user.preferences,
-      },
-      data: {
-        accounts: user.data.accounts,
-        transactions: user.data.transactions,
-        budgets: user.data.budgets,
-        subscriptions: user.data.subscriptions ?? [],
-        loans: user.data.loans ?? [],
-      },
-    };
-
-    const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `growy-backup-${dateStamp}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadBackupJsonForUser(user);
   }, [user]);
 
   const importUserBackup = useCallback(
