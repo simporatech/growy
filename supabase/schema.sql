@@ -217,6 +217,7 @@ alter table public.user_subscriptions
   add column if not exists last_renewal_reminder_for timestamptz,
   add column if not exists last_active_at timestamptz not null default now(),
   add column if not exists inactivity_warning_sent_at timestamptz,
+  add column if not exists inactivity_warned_at timestamptz,
   add column if not exists is_lifetime boolean not null default false;
 
 -- Secure RPC to record user activity on login/sync and clear inactivity warnings
@@ -233,11 +234,12 @@ begin
     return;
   end if;
 
-  insert into public.user_subscriptions (user_id, last_active_at, inactivity_warning_sent_at)
-  values (v_uid, now(), null)
+  insert into public.user_subscriptions (user_id, last_active_at, inactivity_warning_sent_at, inactivity_warned_at)
+  values (v_uid, now(), null, null)
   on conflict (user_id) do update
   set last_active_at = now(),
-      inactivity_warning_sent_at = null;
+      inactivity_warning_sent_at = null,
+      inactivity_warned_at = null;
 end;
 $$;
 

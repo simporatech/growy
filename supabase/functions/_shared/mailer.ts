@@ -359,32 +359,32 @@ export async function sendInactivityWarningEmail(params: {
   const locale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
   const subject =
     locale === 'es'
-      ? 'Tu cuenta de Growy lleva 75 días inactiva'
-      : 'Your Growy account has been inactive for 75 days';
+      ? 'Tu cuenta de Growy será eliminada en 7 días'
+      : 'Your Growy account will be deleted in 7 days';
 
   const html = wrapHtmlLayout({
     locale,
     preheader:
       locale === 'es'
-        ? 'Inicia sesión dentro de 15 días para mantener activa tu cuenta de Growy.'
-        : 'Sign in within 15 days to keep your Growy account active.',
-    badge: locale === 'es' ? 'Aviso de Inactividad · 15 Días' : 'Inactivity Notice · 15 Days Left',
+        ? 'Inicia sesión en los próximos 7 días para cancelar la eliminación de tu cuenta.'
+        : 'Sign in within 7 days to cancel deletion and keep your Growy data safe.',
+    badge: locale === 'es' ? 'Aviso de Inactividad · 7 Días' : 'Inactivity Notice · 7 Days Left',
     badgeTone: 'amber',
     title:
-      locale === 'es' ? 'Mantén activa tu cuenta de Growy' : 'Keep your Growy account active',
+      locale === 'es' ? 'Tu cuenta será eliminada en 7 días' : 'Your account will be deleted in 7 days',
     bodyHtml:
       locale === 'es'
         ? `
-      <p style="margin:0 0 12px;">Notamos que no has iniciado sesión en Growy desde hace <strong>75 días</strong>.</p>
-      <p style="margin:0 0 12px;">Según nuestra política de retención de 90 días por inactividad, las cuentas gratuitas inactivas se eliminan permanentemente tras 90 días. Si deseas conservar tu cuenta y tus datos, simplemente inicia sesión en los próximos <strong>15 días</strong>.</p>
-      <p style="margin:0;">Al iniciar sesión se reinicia tu contador de actividad de inmediato.</p>
+      <p style="margin:0 0 12px;">Notamos que tu cuenta gratuita de Growy lleva <strong>83 días</strong> sin actividad.</p>
+      <p style="margin:0 0 12px;">Según nuestra política de retención de 90 días por inactividad, tu cuenta y todos tus datos financieros se eliminarán permanentemente en <strong>7 días</strong>. Si deseas cancelar la eliminación y mantener tus registros seguros, simplemente inicia sesión en <strong>growy.simpora.dev</strong>.</p>
+      <p style="margin:0;">Al iniciar sesión se cancela la eliminación y se reinicia tu contador de actividad de inmediato.</p>
     `
         : `
-      <p style="margin:0 0 12px;">We noticed you haven't signed in to Growy in <strong>75 days</strong>.</p>
-      <p style="margin:0 0 12px;">Under our 90-day inactivity retention policy, inactive free accounts are permanently deleted after 90 days. If you'd like to keep your account and data, simply sign in within the next <strong>15 days</strong>.</p>
-      <p style="margin:0;">Signing in resets your activity timer immediately.</p>
+      <p style="margin:0 0 12px;">We noticed your Free Growy account has been inactive for <strong>83 days</strong>.</p>
+      <p style="margin:0 0 12px;">Under our 90-day inactivity policy, your account and all financial data will be permanently deleted in <strong>7 days</strong>. Simply sign in at <strong>growy.simpora.dev</strong> to cancel deletion immediately and keep your data safe.</p>
+      <p style="margin:0;">Signing in resets your 90-day activity timer right away.</p>
     `,
-    ctaLabel: locale === 'es' ? 'Iniciar Sesión para Conservar Cuenta' : 'Sign In to Keep Account',
+    ctaLabel: locale === 'es' ? 'Iniciar Sesión para Cancelar Eliminación' : 'Sign In to Keep Account',
     ctaUrl: APP_URL,
   });
 
@@ -416,11 +416,11 @@ export async function sendAccountDeletedEmail(params: {
     bodyHtml:
       locale === 'es'
         ? `
-      <p style="margin:0 0 12px;">Tras nuestro aviso a los 75 días y 90 días de inactividad, tu cuenta de Growy y todos los datos financieros asociados han sido eliminados permanentemente.</p>
+      <p style="margin:0 0 12px;">Tras nuestro aviso previo con 7 días de anticipación (a los 83 días) y haber completado 90 días de inactividad, tu cuenta de Growy y todos los datos financieros asociados han sido eliminados permanentemente.</p>
       <p style="margin:0;">Siempre serás bienvenido a crear una nueva cuenta cuando lo desees en Growy.</p>
     `
         : `
-      <p style="margin:0 0 12px;">Following our 75-day notice and 90 days of inactivity, your Growy account and all associated financial data have been permanently deleted.</p>
+      <p style="margin:0 0 12px;">Following our 7-day advance notice (at 83 days) and 90 consecutive days of inactivity, your Growy account and all associated financial data have been permanently deleted.</p>
       <p style="margin:0;">You are always welcome to create a fresh account anytime at Growy.</p>
     `,
     ctaLabel: locale === 'es' ? 'Visitar Growy' : 'Visit Growy',

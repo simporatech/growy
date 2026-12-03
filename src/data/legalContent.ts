@@ -50,7 +50,7 @@ export const LEGAL_DOCUMENTS: Record<Locale, Record<LegalDocKey, LegalDocument>>
           heading: '3. 90-Day Account Inactivity Policy',
           paragraphs: [
             'To protect user privacy and keep our infrastructure lean, Free accounts with no sign-in activity for 90 consecutive days are subject to permanent automated deletion.',
-            'We will send a reminder email at 75 days of inactivity (15 days before deletion) so you can sign in and immediately reset your activity timer. Paid active and Lifetime VIP accounts are exempt from inactivity deletion.',
+            'We will send a reminder email at 83 days of inactivity (7 days before deletion) so you can sign in and immediately reset your activity timer. Paid active (Plus/Pro) and Lifetime VIP accounts are exempt from inactivity deletion.',
           ],
         },
         {
@@ -194,7 +194,7 @@ export const LEGAL_DOCUMENTS: Record<Locale, Record<LegalDocKey, LegalDocument>>
           heading: '3. Política de Inactividad de 90 Días',
           paragraphs: [
             'Para proteger la privacidad y mantener nuestra infraestructura eficiente, las cuentas gratuitas sin actividad de inicio de sesión durante 90 días consecutivos están sujetas a eliminación automática permanente.',
-            'Enviaremos un aviso por correo electrónico a los 75 días de inactividad (15 días antes de la eliminación) para que puedas iniciar sesión y reiniciar el contador de inmediato. Las cuentas pagas activas y VIP Vitalicio están exentas.',
+            'Enviaremos un aviso por correo electrónico a los 83 días de inactividad (7 días antes de la eliminación) para que puedas iniciar sesión y reiniciar el contador de inmediato. Las cuentas pagas activas (Plus/Pro) y VIP Vitalicio están exentas.',
           ],
         },
         {
@@ -307,3 +307,4 @@ export const LEGAL_DOCUMENTS: Record<Locale, Record<LegalDocKey, LegalDocument>>
     },
   },
 };
+

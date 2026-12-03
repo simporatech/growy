@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **90-Day Account Inactivity Purge with Day 83 (7-Day Advance) Warning (`schema.sql`, `AuthContext.tsx`, `mailer.ts`, `subscription-cron`, `legalContent.ts`):**
+  - Added `inactivity_warned_at` column to `public.user_subscriptions` (applied to `qixxtepmlubcchknzgbr`), updated `touch_user_activity()` to reset `inactivity_warned_at = null`, and added throttled `touch_user_activity()` calls on `flushCloudSync` in `AuthContext.tsx`.
+  - Updated `subscription-cron` (and deployed to `qixxtepmlubcchknzgbr`) + `mailer.ts` to send a bilingual 7-day advance warning email at `>= 83` days of inactivity, and at `>= 90` days (at least 6+ days after warning) send a final deletion email, purge `deferred_plans`, `user_vaults`, `user_sessions`, and `user_subscriptions`, and call `supabaseAdmin.auth.admin.deleteUser`, strictly excluding `is_lifetime` and `plus`/`pro` (`active`, `trialing`, `past_due`) accounts.
+  - Updated `src/data/legalContent.ts` (`EN`/`ES`) Privacy Policy to reflect the 83-day warning / 7-day advance notice before 90-day deletion.
 - **Restore Full Cloud Sync Across All Plans (Including Free `1`-Device Limit) (`AuthContext.tsx`, `SubscriptionContext.tsx`, `DeviceLimitModal.tsx`, `AppShell.tsx`, `OverviewView.tsx`):**
   - Re-enabled full Supabase cloud sync (`user_vaults` & `deferred_plans`) for Free plan users and restored the standard `Synced` status indicator in `AppShell.tsx`.
   - Removed automatic JSON backup download on logout, the logout backup modal, the `OverviewView` local-only restore banner, and the secondary `DeviceLimitModal` confirmation/data-loss warnings; kept clean local browser storage purge (`wipeBrowserLocalData()`) on sign-out and remote revocation.

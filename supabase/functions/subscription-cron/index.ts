@@ -44,7 +44,8 @@ Deno.serve(async (req) => {
   const now = new Date();
   const nowIso = now.toISOString();
   const threeDaysLaterIso = new Date(now.getTime() + 3 * 86400000).toISOString();
-  const days75AgoIso = new Date(now.getTime() - 75 * 86400000).toISOString();
+  const days83AgoIso = new Date(now.getTime() - 83 * 86400000).toISOString();
+  const sixDaysAgoIso = new Date(now.getTime() - 6 * 86400000).toISOString();
   const days90AgoIso = new Date(now.getTime() - 90 * 86400000).toISOString();
 
   const stats = {
@@ -56,6 +57,16 @@ Deno.serve(async (req) => {
 
   const isLifetimeSub = (row: { is_lifetime?: boolean | null; paddle_subscription_id?: string | null }) =>
     Boolean(row.is_lifetime) || Boolean(row.paddle_subscription_id?.startsWith('lifetime_'));
+
+  const isProtectedFromInactivityPurge = (row: {
+    plan_tier?: string | null;
+    status?: string | null;
+    is_lifetime?: boolean | null;
+    paddle_subscription_id?: string | null;
+  }) =>
+    isLifetimeSub(row) ||
+    ((row.plan_tier === 'plus' || row.plan_tier === 'pro') &&
+      (row.status === 'active' || row.status === 'trialing' || row.status === 'past_due'));
 
   // 1. Upcoming Renewals (within next 3 days, not scheduled for cancellation, not lifetime)
   const { data: upcomingRenewals } = await supabaseAdmin
@@ -126,19 +137,16 @@ Deno.serve(async (req) => {
     stats.graceExpiredDowngraded++;
   }
 
-  // 3. 75-Day Inactivity Warning (Free / Canceled accounts, never Lifetime VIP)
+  // 3. Day 83 Inactivity Warning (7 days before Day 90 purge; never Lifetime or paying Plus/Pro)
   const { data: inactiveWarnCandidates } = await supabaseAdmin
     .from('user_subscriptions')
     .select('user_id, plan_tier, status, last_active_at, is_lifetime, paddle_subscription_id, locale')
     .eq('is_lifetime', false)
-    .lte('last_active_at', days75AgoIso)
-    .is('inactivity_warning_sent_at', null);
+    .lte('last_active_at', days83AgoIso)
+    .is('inactivity_warned_at', null);
 
   for (const row of inactiveWarnCandidates ?? []) {
-    if (isLifetimeSub(row)) continue;
-    const isPaidActive =
-      row.plan_tier !== 'free' && (row.status === 'active' || row.status === 'trialing');
-    if (isPaidActive) continue;
+    if (isProtectedFromInactivityPurge(row)) continue;
 
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(row.user_id);
     const email = userRes?.user?.email;
@@ -149,25 +157,27 @@ Deno.serve(async (req) => {
       });
       await supabaseAdmin
         .from('user_subscriptions')
-        .update({ inactivity_warning_sent_at: nowIso, updated_at: nowIso })
+        .update({
+          inactivity_warned_at: nowIso,
+          inactivity_warning_sent_at: nowIso,
+          updated_at: nowIso,
+        })
         .eq('user_id', row.user_id);
       stats.inactivityWarned++;
     }
   }
 
-  // 4. 90-Day Inactivity Auto-Deletion (never Lifetime VIP)
+  // 4. Day 90 Inactivity Auto-Deletion (requires 6+ days since Day 83 warning; never Lifetime or paying Plus/Pro)
   const { data: inactiveDeleteCandidates } = await supabaseAdmin
     .from('user_subscriptions')
-    .select('user_id, plan_tier, status, last_active_at, inactivity_warning_sent_at, is_lifetime, paddle_subscription_id, locale')
+    .select('user_id, plan_tier, status, last_active_at, inactivity_warned_at, is_lifetime, paddle_subscription_id, locale')
     .eq('is_lifetime', false)
     .lte('last_active_at', days90AgoIso)
-    .not('inactivity_warning_sent_at', 'is', null);
+    .not('inactivity_warned_at', 'is', null)
+    .lte('inactivity_warned_at', sixDaysAgoIso);
 
   for (const row of inactiveDeleteCandidates ?? []) {
-    if (isLifetimeSub(row)) continue;
-    const isPaidActive =
-      row.plan_tier !== 'free' && (row.status === 'active' || row.status === 'trialing');
-    if (isPaidActive) continue;
+    if (isProtectedFromInactivityPurge(row)) continue;
 
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(row.user_id);
     const email = userRes?.user?.email;
@@ -177,6 +187,12 @@ Deno.serve(async (req) => {
         locale: resolveEmailLocale(row.locale, userRes?.user?.user_metadata?.locale),
       });
     }
+
+    // Explicitly purge all public user records before deleting auth user
+    await supabaseAdmin.from('deferred_plans').delete().eq('user_id', row.user_id);
+    await supabaseAdmin.from('user_vaults').delete().eq('user_id', row.user_id);
+    await supabaseAdmin.from('user_sessions').delete().eq('user_id', row.user_id);
+    await supabaseAdmin.from('user_subscriptions').delete().eq('user_id', row.user_id);
     await supabaseAdmin.auth.admin.deleteUser(row.user_id);
     stats.inactiveDeleted++;
   }

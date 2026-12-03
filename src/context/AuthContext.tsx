@@ -349,6 +349,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dirtyRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
   const deviceCheckInFlightRef = useRef(false);
+  const lastActivityTouchMsRef = useRef<number>(0);
 
   latestUserRef.current = user;
 
@@ -395,6 +396,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await pushCloudVault(target);
       dirtyRef.current = false;
       setSyncStatus('synced');
+      const nowMs = Date.now();
+      if (nowMs - lastActivityTouchMsRef.current >= 5 * 60 * 1000) {
+        lastActivityTouchMsRef.current = nowMs;
+        void Promise.resolve(supabase.rpc('touch_user_activity')).catch(() => {});
+      }
     } catch {
       setSyncStatus('offline');
     }
