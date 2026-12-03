@@ -42,6 +42,7 @@ interface TransactionModalProps {
   accounts: Account[];
   categories: BudgetCategory[];
   allTransactions: Transaction[];
+  defaultDeferred?: boolean;
   onClose: () => void;
   onSave: (payload: Omit<Transaction, 'id' | 'createdAt'>) => void;
 }
@@ -214,6 +215,7 @@ export function TransactionModal({
   accounts,
   categories,
   allTransactions,
+  defaultDeferred = false,
   onClose,
   onSave,
 }: TransactionModalProps) {
@@ -284,13 +286,13 @@ export function TransactionModal({
       setAmountInput('');
       setToAmountInput('');
       setDescription('');
-      setIsDeferred(false);
+      setIsDeferred(defaultDeferred);
       setInstallmentCountInput('12');
       setDeferredFrequency('monthly');
       setCustomDaysInput('30');
     }
     setError(null);
-  }, [isOpen, editingTransaction, selectableAccounts, user?.preferences.timezone]);
+  }, [isOpen, editingTransaction, selectableAccounts, user?.preferences.timezone, defaultDeferred]);
 
   useEffect(() => {
     if (type === 'transfer') return;

@@ -240,13 +240,27 @@ export function SettingsView() {
       animate="visible"
       className="space-y-6"
     >
-      {/* Header */}
-      <motion.div variants={CARD_VARIANTS}>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-          {t('settings.title')}
-        </h1>
-        <p className="mt-1 text-sm text-[#B8B8BE]">{t('settings.subtitle')}</p>
-      </motion.div>
+      {/* Universal Page Header Standard */}
+      <motion.section
+        variants={CARD_VARIANTS}
+        className="glass-card relative z-30 p-6 sm:p-7 rounded-3xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      >
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            {t('settings.title')}
+          </h1>
+          <p className="mt-1 text-sm text-[#B8B8BE]">{t('settings.subtitle')}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={exportUserBackup}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all"
+        >
+          <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
+          <span>{t('accounts.export')}</span>
+        </button>
+      </motion.section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Theme Accent Card */}

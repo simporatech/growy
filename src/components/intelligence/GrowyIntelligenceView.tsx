@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, ChevronUp, RotateCcw, Sparkles, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, Lock, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
@@ -25,7 +25,7 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
   const { user } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { locale, t } = useLanguage();
-  const { limits, usage, consumeAiQuestion, openUpgradeModal } = useSubscription();
+  const { limits, usage, canExport, consumeAiQuestion, openUpgradeModal } = useSubscription();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [followUpIds, setFollowUpIds] = useState<IntelligenceIntentId[]>([]);
@@ -244,6 +244,37 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
                     .replace('{max}', String(limits.maxAiQuestionsPerMonth))
                 : t('billing.aiUnlimitedPill')}
             </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={messages.length === 0}
+            onClick={() => {
+              if (!canExport) {
+                openUpgradeModal(t('billing.limit.export'));
+                return;
+              }
+              const lines = messages.map(
+                (m) => `[${m.role === 'user' ? 'You' : 'Growy AI'}]\n${m.text}\n`
+              );
+              const blob = new Blob([lines.join('\n---\n\n')], {
+                type: 'text/plain;charset=utf-8',
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `Growy_Intelligence_${new Date().toISOString().slice(0, 10)}.txt`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-all disabled:opacity-40"
+          >
+            {canExport ? (
+              <Download className="h-4 w-4 text-dynamic-accent" />
+            ) : (
+              <Lock className="h-4 w-4 text-dynamic-accent" />
+            )}
+            <span className="hidden sm:inline">{t('accounts.export')}</span>
           </button>
 
           <button

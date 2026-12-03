@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Universal Page Header, Export & Filter Bar Standard Across All Views:**
+  - Standardized the top `glass-card` header (`p-6 sm:p-7 rounded-3xl`, left title/subtitle/quota pill, right `Export` button + `#97f2cc` primary CTA) across `OverviewView`, `AccountsView`, `TransactionsView`, `BudgetsView`, `SubscriptionsView`, `DeferredView`, `LoansView`, `GrowyIntelligenceView`, and `SettingsView`.
+  - Created `src/utils/exportDeferred.ts` (Excel & PDF export of filtered deferred plans) and wired `Export` buttons into `DeferredView`, `OverviewView`, `GrowyIntelligenceView`, and `SettingsView`.
+  - Expanded `DeferredView.tsx` with the complete Search + Type + Status (`Active` / `Scheduled` / `Completed`) + Source Account (A→Z) + Category (A→Z) + Sort (`Name` default A→Z, `Remaining Amount`, `Total Amount`, `Next Date`, `Progress`) bar, plus direct `+ New Deferred Plan` modal launch (`defaultDeferred`).
 - **Deferred Expenses & Income (`deferredMetrics.ts`, `DeferredView.tsx`, `TransactionModal.tsx`, `AccountsView.tsx`, `TransactionsView.tsx`):**
   - Auto-provisioned protected `Deferred Balance (System)` / `Saldo Diferido (Sistema)` account (`isSystem: true`, `systemType: 'deferred'`), excluded from Free/Plus account quotas and `Available Cash`, while included in `True Net Worth`, with a dedicated `System Accounts` section and read-only history modal.
   - Added `"Spread over time (Deferred)"` toggle in `TransactionModal.tsx` for Expense & Income with exact cent remainder math (`Math.floor(totalCents / N)` + remainder on `N/N`), live preview, initial day-1 transfer/liability entry (`excludeFromCashFlow: true`), and `N` child installments (`applied` if `date <= today`, `scheduled` if `date > today`, auto-materialized on load).

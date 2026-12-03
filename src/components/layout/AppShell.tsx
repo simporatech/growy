@@ -738,10 +738,7 @@ export function AppShell() {
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ type: 'spring', stiffness: 340, damping: 30 }}
                 >
-                  <DeferredView
-                    highlightedDeferredId={highlightedDeferredId}
-                    onNavigateToTransactions={() => setActiveTab('transactions')}
-                  />
+                  <DeferredView highlightedDeferredId={highlightedDeferredId} />
                 </motion.div>
               ) : activeTab === 'loans' ? (
                 <motion.div

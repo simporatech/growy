@@ -200,7 +200,7 @@ export interface SubscriptionsViewFilterPrefs {
 
 export type DeferredFrequency = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'custom';
 
-export type DeferredSortOption = 'name' | 'nextDate' | 'remaining' | 'progress';
+export type DeferredSortOption = 'name' | 'nextDate' | 'remaining' | 'totalAmount' | 'progress';
 
 export interface DeferredPlan {
   id: string;
@@ -223,7 +223,9 @@ export interface DeferredPlan {
 export interface DeferredViewFilterPrefs {
   search: string;
   kindFilter: 'all' | 'expense' | 'income';
-  statusFilter: 'all' | 'active' | 'completed';
+  statusFilter: 'all' | 'active' | 'scheduled' | 'completed';
+  accountFilter?: string;
+  categoryFilter?: string;
   sortBy: DeferredSortOption;
   sortDirection: SortDirection;
 }
