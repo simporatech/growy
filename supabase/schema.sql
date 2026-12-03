@@ -332,3 +332,25 @@ create trigger on_deferred_plan_updated
   for each row
   execute function public.handle_user_vault_updated_at();
 
+-- Super-Admin Role Column & Service-Role Telemetry Helper
+alter table public.user_subscriptions
+  add column if not exists is_super_admin boolean not null default false;
+
+create or replace function public.get_admin_db_stats()
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'database_bytes', pg_database_size(current_database()),
+    'vaults_bytes', coalesce((select pg_total_relation_size('public.user_vaults')), 0),
+    'deferred_bytes', coalesce((select pg_total_relation_size('public.deferred_plans')), 0),
+    'sessions_bytes', coalesce((select pg_total_relation_size('public.user_sessions')), 0),
+    'subscriptions_bytes', coalesce((select pg_total_relation_size('public.user_subscriptions')), 0)
+  );
+$$;
+
+revoke all on function public.get_admin_db_stats() from public, anon, authenticated;
+grant execute on function public.get_admin_db_stats() to service_role;
+

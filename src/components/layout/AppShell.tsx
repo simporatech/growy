@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Repeat,
   Settings,
+  ShieldCheck,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscrip
 import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
+import { AdminPanelView } from '../admin/AdminPanelView';
 import { DeferredView } from '../deferred/DeferredView';
 import { GrowyIntelligenceView } from '../intelligence/GrowyIntelligenceView';
 import { LoansView } from '../loans/LoansView';
@@ -48,10 +50,11 @@ type NavTab =
   | 'loans'
   | 'intelligence'
   | 'overview'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 interface NavItem {
-  id: Exclude<NavTab, 'settings'>;
+  id: Exclude<NavTab, 'settings' | 'admin'>;
   labelKey: TranslationKey;
   mobileLabelKey: TranslationKey;
   descKey: TranslationKey;
@@ -151,12 +154,27 @@ export function AppShell() {
     trialDaysLeft,
     graceDaysLeft,
     isLifetime,
+    isSuperAdmin,
+    isLoading: isSubscriptionLoading,
     lockedIds,
     openUpgradeModal,
     openBillingPortal,
   } = useSubscription();
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    typeof window !== 'undefined' && window.location.pathname === '/admin' ? 'admin' : 'overview'
+  );
+
+  // Route guard: redirect non-Super-Admins away from /admin immediately
+  useEffect(() => {
+    if (isSubscriptionLoading) return;
+    if (activeTab === 'admin' && !isSuperAdmin) {
+      setActiveTab('overview');
+      if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
+        window.history.replaceState({}, '', '/');
+      }
+    }
+  }, [activeTab, isSuperAdmin, isSubscriptionLoading]);
   const [logoSrc, setLogoSrc] = useState('/assets/brand/growy-logo.svg');
   const [autoBillingResult, setAutoBillingResult] = useState<AutoBillingResult | null>(null);
   const [highlightedLoanId, setHighlightedLoanId] = useState<string | null>(null);
@@ -376,6 +394,37 @@ export function AppShell() {
                     </button>
                   );
                 })}
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('admin')}
+                    aria-label={t('nav.admin')}
+                    className={`group relative flex items-center rounded-2xl text-[15px] font-medium transition-colors duration-150 active:scale-[0.98] ${
+                      collapsed
+                        ? 'w-11 h-11 justify-center mx-auto p-0'
+                        : 'w-full gap-3 px-3.5 py-2.5'
+                    } ${activeTab === 'admin' ? 'text-white' : 'text-[#B8B8BE] hover:text-white'}`}
+                  >
+                    {activeTab === 'admin' && (
+                      <motion.span
+                        layoutId="desktop-nav-pill"
+                        transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                        className="bg-dynamic-accent-subtle border-dynamic-accent absolute inset-0 rounded-2xl border"
+                      />
+                    )}
+                    <ShieldCheck
+                      className={`relative z-10 h-4 w-4 shrink-0 transition-colors ${
+                        activeTab === 'admin' ? 'text-dynamic-accent' : 'text-[#B8B8BE]'
+                      }`}
+                    />
+                    {!collapsed && (
+                      <span className="relative z-10 truncate whitespace-nowrap">
+                        {t('nav.admin')}
+                      </span>
+                    )}
+                    <SidebarTooltip label={t('nav.admin')} show={collapsed} />
+                  </button>
+                )}
               </nav>
             </div>
 
@@ -665,7 +714,17 @@ export function AppShell() {
               </div>
             )}
             <AnimatePresence mode="wait">
-              {activeTab === 'settings' ? (
+              {activeTab === 'admin' && isSuperAdmin ? (
+                <motion.div
+                  key="admin"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                >
+                  <AdminPanelView />
+                </motion.div>
+              ) : activeTab === 'settings' ? (
                 <motion.div
                   key="settings"
                   initial={{ opacity: 0, y: 8 }}
@@ -954,6 +1013,33 @@ export function AppShell() {
                           </button>
                         );
                       })}
+
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab('admin');
+                            setMobileMoreOpen(false);
+                          }}
+                          className={`flex w-full min-h-[48px] items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all active:scale-[0.98] ${
+                            activeTab === 'admin'
+                              ? 'bg-dynamic-accent-subtle border-dynamic-accent text-white'
+                              : 'border-white/[0.06] bg-white/[0.03] text-[#E5E5EA] hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-3 min-w-0">
+                            <ShieldCheck
+                              className={`h-5 w-5 shrink-0 ${
+                                activeTab === 'admin' ? 'text-dynamic-accent' : 'text-[#B8B8BE]'
+                              }`}
+                            />
+                            <span className="text-[15px] font-medium truncate">
+                              {t('nav.admin')}
+                            </span>
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-[#8E8E93] shrink-0" />
+                        </button>
+                      )}
 
                       <button
                         type="button"

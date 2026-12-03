@@ -30,6 +30,7 @@ interface UserSubscriptionRow {
   canceled_at?: string | null;
   grace_period_ends_at?: string | null;
   is_lifetime?: boolean;
+  is_super_admin?: boolean;
   ai_questions_used: number;
   ai_questions_reset_at: string;
 }
@@ -56,6 +57,7 @@ interface SubscriptionContextValue {
   gracePeriodEndsAt: string | null;
   graceDaysLeft: number | null;
   isLifetime: boolean;
+  isSuperAdmin: boolean;
   hasPaddleCustomer: boolean;
   hasPaddleSubscription: boolean;
   limits: PlanLimits;
@@ -165,6 +167,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   const isLifetime =
     Boolean(row?.is_lifetime) || Boolean(row?.paddle_subscription_id?.startsWith('lifetime_'));
+  const isSuperAdmin = Boolean(row?.is_super_admin);
   const rawTier: PlanTier = isLifetime ? 'pro' : (row?.plan_tier ?? 'free');
   const status: SubscriptionStatus = isLifetime ? 'active' : (row?.status ?? 'active');
   const cancelAtPeriodEnd = isLifetime ? false : Boolean(row?.cancel_at_period_end);
@@ -389,6 +392,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         gracePeriodEndsAt,
         graceDaysLeft,
         isLifetime,
+        isSuperAdmin,
         hasPaddleCustomer: !isLifetime && Boolean(row?.paddle_customer_id),
         hasPaddleSubscription: !isLifetime && Boolean(row?.paddle_subscription_id),
         limits,
