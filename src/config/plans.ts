@@ -4,13 +4,14 @@ export type PlanTier = 'free' | 'plus' | 'pro';
 export type BillingCycle = 'monthly' | 'yearly';
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'paused';
 
-export type LockableResource = 'accounts' | 'budgets' | 'goals' | 'recurring' | 'loans';
+export type LockableResource = 'accounts' | 'budgets' | 'goals' | 'recurring' | 'deferred' | 'loans';
 
 export interface OverQuotaLocks {
   accounts: Set<string>;
   budgets: Set<string>;
   goals: Set<string>;
   recurring: Set<string>;
+  deferred: Set<string>;
   loans: Set<string>;
 }
 
@@ -20,6 +21,7 @@ export type PlanResource =
   | 'budgets'
   | 'goals'
   | 'recurring'
+  | 'deferred'
   | 'loans'
   | 'aiQuestions'
   | 'devices';
@@ -30,6 +32,7 @@ export interface PlanLimits {
   maxBudgets: number;
   maxGoals: number;
   maxRecurring: number;
+  maxDeferred: number;
   maxLoans: number;
   maxAiQuestionsPerMonth: number;
   maxDevices: number;
@@ -55,6 +58,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
       maxBudgets: 10,
       maxGoals: 4,
       maxRecurring: 0,
+      maxDeferred: 0,
       maxLoans: 0,
       maxAiQuestionsPerMonth: 5,
       maxDevices: 1,
@@ -71,6 +75,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
       maxBudgets: 25,
       maxGoals: 10,
       maxRecurring: 8,
+      maxDeferred: 8,
       maxLoans: 5,
       maxAiQuestionsPerMonth: 50,
       maxDevices: 3,
@@ -87,6 +92,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
       maxBudgets: Infinity,
       maxGoals: Infinity,
       maxRecurring: Infinity,
+      maxDeferred: Infinity,
       maxLoans: Infinity,
       maxAiQuestionsPerMonth: Infinity,
       maxDevices: 5,
@@ -111,6 +117,8 @@ export function getLimitForResource(tier: PlanTier, resource: PlanResource): num
       return limits.maxGoals;
     case 'recurring':
       return limits.maxRecurring;
+    case 'deferred':
+      return limits.maxDeferred;
     case 'loans':
       return limits.maxLoans;
     case 'aiQuestions':
@@ -158,13 +166,17 @@ export function computeOverQuotaLocks(
       budgets: new Set(),
       goals: new Set(),
       recurring: new Set(),
+      deferred: new Set(),
       loans: new Set(),
     };
   }
 
   const limits = getPlanLimits(tier);
   return {
-    accounts: getLockedIdsForList(data.accounts, limits.maxAccounts),
+    accounts: getLockedIdsForList(
+      data.accounts.filter((a) => !a.isSystem),
+      limits.maxAccounts
+    ),
     budgets: getLockedIdsForList(
       data.budgets.filter((b) => b.kind === 'expense'),
       limits.maxBudgets
@@ -177,6 +189,7 @@ export function computeOverQuotaLocks(
       data.subscriptions.filter((s) => s.isActive),
       limits.maxRecurring
     ),
+    deferred: getLockedIdsForList(data.deferredPlans ?? [], limits.maxDeferred),
     loans: getLockedIdsForList(
       (data.loans ?? []).filter((l) => l.paidAmount < l.principalAmount),
       limits.maxLoans

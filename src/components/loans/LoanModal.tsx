@@ -196,7 +196,9 @@ export function LoanModal({
   const accountOptions = useMemo(
     () =>
       sortOptionsAlpha(
-        accounts.map((acc) => {
+        accounts
+          .filter((acc) => !acc.isSystem)
+          .map((acc) => {
           const bal = accountBalances.get(acc.id) ?? acc.initialBalance;
           return {
             id: acc.id,

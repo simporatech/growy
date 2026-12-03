@@ -17,6 +17,8 @@ export interface Account {
   initialBalance: number;
   color: string;
   iconId: string;
+  isSystem?: boolean;
+  systemType?: 'deferred';
   createdAt: string;
 }
 
@@ -41,6 +43,11 @@ export interface Transaction {
   loanId?: string;
   loanEntryKind?: 'disbursement' | 'repayment';
   recurringId?: string;
+  deferredPlanId?: string;
+  isDeferredInitial?: boolean;
+  installmentIndex?: number;
+  installmentTotal?: number;
+  status?: 'applied' | 'scheduled';
   excludeFromCashFlow?: boolean;
   description?: string;
   createdAt: string;
@@ -55,6 +62,14 @@ export type BudgetsSortOption =
   | 'actual'
   | 'progress';
 
+export type BudgetPeriodType =
+  | 'daily'
+  | 'weekly'
+  | 'biweekly'
+  | 'monthly'
+  | 'annual'
+  | 'custom';
+
 export interface BudgetCategory {
   id: string;
   kind: CategoryKind;
@@ -63,6 +78,9 @@ export interface BudgetCategory {
   iconId: string;
   targetAmount: number;
   currency: string;
+  periodType?: BudgetPeriodType;
+  startDate?: string; // 'YYYY-MM-DD'
+  endDate?: string; // 'YYYY-MM-DD'
   createdAt: string;
 }
 
@@ -180,11 +198,42 @@ export interface SubscriptionsViewFilterPrefs {
   sortDirection: SortDirection;
 }
 
+export type DeferredFrequency = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'custom';
+
+export type DeferredSortOption = 'name' | 'nextDate' | 'remaining' | 'progress';
+
+export interface DeferredPlan {
+  id: string;
+  kind: 'expense' | 'income';
+  name: string;
+  totalAmount: number;
+  currency: string;
+  accountId: string;
+  categoryId?: string;
+  installmentCount: number;
+  frequency: DeferredFrequency;
+  customDays?: number;
+  startDate: string; // 'YYYY-MM-DD'
+  iconId: string;
+  color: string;
+  description?: string;
+  createdAt: string;
+}
+
+export interface DeferredViewFilterPrefs {
+  search: string;
+  kindFilter: 'all' | 'expense' | 'income';
+  statusFilter: 'all' | 'active' | 'completed';
+  sortBy: DeferredSortOption;
+  sortDirection: SortDirection;
+}
+
 export interface ViewFiltersPreferences {
   overview?: OverviewViewFilterPrefs;
   accounts?: AccountsViewFilterPrefs;
   budgets?: BudgetsViewFilterPrefs;
   transactions?: TransactionsViewFilterPrefs;
   subscriptions?: SubscriptionsViewFilterPrefs;
+  deferred?: DeferredViewFilterPrefs;
   loans?: LoansViewFilterPrefs;
 }

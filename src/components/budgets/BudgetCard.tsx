@@ -89,6 +89,15 @@ export function BudgetCard({
               >
                 {statusLabel}
               </span>
+              <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.05] px-2.5 py-0.5 text-[12px] font-medium text-[#D1D1D6] tabular-nums">
+                {t(`budgets.period.${metrics.periodType}` as const)} ·{' '}
+                {formatCurrencyAmount(metrics.baseTarget, globalCurrency)}
+              </span>
+              {metrics.isProrated && (
+                <span className="inline-flex items-center rounded-full border border-dynamic-accent/40 bg-dynamic-accent-subtle px-2 py-0.5 text-[11px] font-semibold text-dynamic-accent">
+                  {t('budgets.proratedBadge')}
+                </span>
+              )}
               {isOverQuotaLocked && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-coral/35 bg-coral/15 px-2 py-0.5 text-[11px] font-semibold text-coral">
                   <Lock className="h-3 w-3 shrink-0" />

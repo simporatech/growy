@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  CalendarClock,
   ChevronRight,
   Cloud,
   CloudOff,
@@ -31,6 +32,7 @@ import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
 import { UpgradeModal } from '../common/UpgradeModal';
+import { DeferredView } from '../deferred/DeferredView';
 import { GrowyIntelligenceView } from '../intelligence/GrowyIntelligenceView';
 import { LoansView } from '../loans/LoansView';
 import { OverviewView } from '../overview/OverviewView';
@@ -43,6 +45,7 @@ type NavTab =
   | 'transactions'
   | 'budgets'
   | 'subscriptions'
+  | 'deferred'
   | 'loans'
   | 'intelligence'
   | 'overview'
@@ -91,6 +94,13 @@ const PRIMARY_NAV: NavItem[] = [
     mobileLabelKey: 'nav.mobile.subscriptions',
     descKey: 'placeholder.subscriptionsDesc',
     icon: Repeat,
+  },
+  {
+    id: 'deferred',
+    labelKey: 'nav.deferred',
+    mobileLabelKey: 'nav.mobile.deferred',
+    descKey: 'deferred.subtitle',
+    icon: CalendarClock,
   },
   {
     id: 'loans',
@@ -152,6 +162,7 @@ export function AppShell() {
   const [autoBillingResult, setAutoBillingResult] = useState<AutoBillingResult | null>(null);
   const [highlightedLoanId, setHighlightedLoanId] = useState<string | null>(null);
   const [highlightedRecurringId, setHighlightedRecurringId] = useState<string | null>(null);
+  const [highlightedDeferredId, setHighlightedDeferredId] = useState<string | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const handleNavigateToLoan = useCallback((loanId: string) => {
@@ -167,6 +178,14 @@ export function AppShell() {
     setHighlightedRecurringId(recurringId);
     window.setTimeout(() => {
       setHighlightedRecurringId((prev) => (prev === recurringId ? null : prev));
+    }, 2400);
+  }, []);
+
+  const handleNavigateToDeferred = useCallback((planId: string) => {
+    setActiveTab('deferred');
+    setHighlightedDeferredId(planId);
+    window.setTimeout(() => {
+      setHighlightedDeferredId((prev) => (prev === planId ? null : prev));
     }, 2400);
   }, []);
 
@@ -216,10 +235,11 @@ export function AppShell() {
     ['overview', 'accounts', 'transactions', 'intelligence'].includes(item.id)
   );
   const mobileSecondaryItems = PRIMARY_NAV.filter((item) =>
-    ['budgets', 'subscriptions', 'loans'].includes(item.id)
+    ['budgets', 'subscriptions', 'deferred', 'loans'].includes(item.id)
   );
   const isMoreActive =
-    mobileMoreOpen || ['budgets', 'subscriptions', 'loans', 'settings'].includes(activeTab);
+    mobileMoreOpen ||
+    ['budgets', 'subscriptions', 'deferred', 'loans', 'settings'].includes(activeTab);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -687,6 +707,7 @@ export function AppShell() {
                   <TransactionsView
                     onNavigateToLoan={handleNavigateToLoan}
                     onNavigateToRecurring={handleNavigateToRecurring}
+                    onNavigateToDeferred={handleNavigateToDeferred}
                   />
                 </motion.div>
               ) : activeTab === 'budgets' ? (
@@ -708,6 +729,19 @@ export function AppShell() {
                   transition={{ type: 'spring', stiffness: 340, damping: 30 }}
                 >
                   <SubscriptionsView highlightedRecurringId={highlightedRecurringId} />
+                </motion.div>
+              ) : activeTab === 'deferred' ? (
+                <motion.div
+                  key="deferred"
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+                >
+                  <DeferredView
+                    highlightedDeferredId={highlightedDeferredId}
+                    onNavigateToTransactions={() => setActiveTab('transactions')}
+                  />
                 </motion.div>
               ) : activeTab === 'loans' ? (
                 <motion.div

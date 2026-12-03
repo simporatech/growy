@@ -2,6 +2,16 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-03
+- **Deferred Expenses & Income (`deferredMetrics.ts`, `DeferredView.tsx`, `TransactionModal.tsx`, `AccountsView.tsx`, `TransactionsView.tsx`):**
+  - Auto-provisioned protected `Deferred Balance (System)` / `Saldo Diferido (Sistema)` account (`isSystem: true`, `systemType: 'deferred'`), excluded from Free/Plus account quotas and `Available Cash`, while included in `True Net Worth`, with a dedicated `System Accounts` section and read-only history modal.
+  - Added `"Spread over time (Deferred)"` toggle in `TransactionModal.tsx` for Expense & Income with exact cent remainder math (`Math.floor(totalCents / N)` + remainder on `N/N`), live preview, initial day-1 transfer/liability entry (`excludeFromCashFlow: true`), and `N` child installments (`applied` if `date <= today`, `scheduled` if `date > today`, auto-materialized on load).
+  - Built dedicated `DeferredView.tsx` (in desktop sidebar & mobile More drawer) enforcing the same tier quotas as Recurring (`0 / 8 / ∞`, with over-quota read-only locks), plus **Bidirectional Atomic Deletion** across `DeferredView` and `TransactionsView` (`Cancel`, `View Plan`, `Delete Entire Plan`).
+  - Added `public.deferred_plans` table + RLS policies in `supabase/schema.sql` and applied directly to Supabase project `qixxtepmlubcchknzgbr`.
+- **Flexible-Period Budgets & Dynamic Proration (`budgetMetrics.ts`, `dateRangeFilter.ts`, `CategoryModal.tsx`, `BudgetCard.tsx`, `BudgetsView.tsx`):**
+  - Added native budget periods (`daily`, `weekly`, `biweekly`, `monthly`, `annual`, `custom`) and expanded `TimePeriodPreset` with `this_week`, `biweekly`, and `this_quarter`.
+  - Implemented `getProratedBudgetTarget` (exact unit match, cross-period daily-rate proration, and custom-range overlap proration) with base period badges and dynamic proration info banner.
+
 ## 2026-12-02
 - **Comprehensive Mobile UX/UI Standardization (`360px`–`430px` / iOS Safari & Android Chrome PWA):**
   - **Safe Areas & Viewport Stability (`index.css`, `AppShell.tsx`, `LegalPage.tsx`):** Replaced `overflow-x: hidden` with `overflow-x: clip` (preserving sticky headers without horizontal overflow), added `pt-[env(safe-area-inset-top)]` on the mobile sticky header, `pb-[calc(6rem+env(safe-area-inset-bottom))]` on `<main>`, body scroll lock for the mobile More bottom sheet, and `touch-action: manipulation` on interactive controls.

@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Target,
   TrendingDown,
   TrendingUp,
@@ -745,6 +746,13 @@ export function BudgetsView() {
                 <RotateCcw className="h-3.5 w-3.5 text-dynamic-accent" />
                 <span>{t('accounts.filter.reset')}</span>
               </button>
+            </div>
+          )}
+
+          {filteredAndSorted.some(({ metrics }) => metrics.isProrated) && (
+            <div className="rounded-2xl border border-dynamic-accent/30 bg-dynamic-accent-subtle px-4 py-2.5 text-xs text-white/90 flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-dynamic-accent shrink-0" />
+              <span>{t('budgets.prorationBanner')}</span>
             </div>
           )}
         </div>

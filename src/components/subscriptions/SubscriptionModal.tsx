@@ -89,7 +89,9 @@ function AccountPortalDropdown({
   const options = useMemo(
     () =>
       sortOptionsAlpha(
-        accounts.map((acc) => {
+        accounts
+          .filter((acc) => !acc.isSystem)
+          .map((acc) => {
           const bal = balances.get(acc.id) ?? acc.initialBalance;
           return {
             id: acc.id,

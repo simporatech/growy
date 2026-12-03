@@ -1,5 +1,13 @@
 import { motion } from 'framer-motion';
-import { ArrowLeftRight, ArrowUpRight, HandCoins, Pencil, Repeat, Trash2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowUpRight,
+  CalendarClock,
+  HandCoins,
+  Pencil,
+  Repeat,
+  Trash2,
+} from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, BudgetCategory, Transaction } from '../../types/finance';
 import { formatCurrencyAmount } from '../../utils/accountMetrics';
@@ -16,6 +24,7 @@ interface TransactionRowProps {
   onDelete: () => void;
   onNavigateToLoan?: (loanId: string) => void;
   onNavigateToRecurring?: (recurringId: string) => void;
+  onNavigateToDeferred?: (planId: string) => void;
 }
 
 export function TransactionRow({
@@ -29,6 +38,7 @@ export function TransactionRow({
   onDelete,
   onNavigateToLoan,
   onNavigateToRecurring,
+  onNavigateToDeferred,
 }: TransactionRowProps) {
   const { t } = useLanguage();
 
@@ -58,7 +68,9 @@ export function TransactionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-      className="group flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 hover:bg-white/[0.03] transition-colors"
+      className={`group flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 hover:bg-white/[0.03] transition-colors ${
+        transaction.status === 'scheduled' ? 'opacity-75' : ''
+      }`}
     >
       {/* Left: Icon + Title + Metadata */}
       <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
@@ -101,6 +113,23 @@ export function TransactionRow({
               <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] border border-white/[0.08] px-2 py-0.5 text-[11px] font-medium text-white/85">
                 <Repeat className="h-3 w-3 shrink-0 text-dynamic-accent" />
                 <span>{t('transactions.badge.recurring')}</span>
+              </span>
+            )}
+            {transaction.deferredPlanId && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-dynamic-accent-soft border border-dynamic-accent px-2 py-0.5 text-[11px] font-medium text-dynamic-accent">
+                <CalendarClock className="h-3 w-3 shrink-0" />
+                <span>
+                  {transaction.isDeferredInitial
+                    ? t('deferred.badgeInitial')
+                    : `${t('deferred.badgePrefix')} · ${transaction.installmentIndex ?? 1}/${
+                        transaction.installmentTotal ?? 1
+                      }`}
+                </span>
+              </span>
+            )}
+            {transaction.status === 'scheduled' && (
+              <span className="inline-flex items-center rounded-md bg-amber-400/15 border border-amber-400/35 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                {t('deferred.statusScheduled')}
               </span>
             )}
             {transaction.description && (
@@ -167,15 +196,28 @@ export function TransactionRow({
               <ArrowUpRight className="h-4 w-4" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={t('transactions.edit')}
-            title={t('transactions.edit')}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white active:scale-95 transition-all"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
+          {!transaction.loanId && transaction.deferredPlanId && onNavigateToDeferred && (
+            <button
+              type="button"
+              onClick={() => onNavigateToDeferred(transaction.deferredPlanId!)}
+              aria-label={t('deferred.viewPlan')}
+              title={t('deferred.viewPlan')}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-dynamic-accent opacity-80 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 hover:bg-dynamic-accent-soft active:scale-95 transition-all"
+            >
+              <ArrowUpRight className="h-4 w-4" />
+            </button>
+          )}
+          {!transaction.deferredPlanId && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={t('transactions.edit')}
+              title={t('transactions.edit')}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white active:scale-95 transition-all"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onDelete}

@@ -19,12 +19,17 @@ import {
   Account,
   AccountsSortOption,
   BudgetCategory,
+  DeferredPlan,
   Loan,
   SortDirection,
   Subscription,
   Transaction,
   ViewFiltersPreferences,
 } from '../types/finance';
+import {
+  ensureDeferredSystemAccount,
+  materializeDueDeferredTransactions,
+} from '../utils/deferredMetrics';
 import { detectUserEnvironment, formatDateYYYYMMDD } from '../utils/localeDetection';
 
 export type Locale = 'en' | 'es';
@@ -45,6 +50,7 @@ export interface UserFinancialData {
   transactions: Transaction[];
   budgets: BudgetCategory[];
   subscriptions: Subscription[];
+  deferredPlans: DeferredPlan[];
   loans: Loan[];
 }
 
@@ -118,6 +124,8 @@ interface AuthContextValue {
     paymentInLoanCurrency: number,
     txs: Array<Omit<Transaction, 'id' | 'createdAt' | 'loanId'>>
   ) => void;
+  addDeferredPlan: (plan: DeferredPlan, generatedTransactions: Transaction[]) => void;
+  deleteDeferredPlan: (planId: string) => void;
   restoreFromBackup: (rawJson: string) => Promise<UserProfile>;
   exportBackup: () => string;
   exportUserBackup: () => void;
@@ -225,6 +233,17 @@ function normalizeSortDirection(val: unknown): SortDirection {
 }
 
 function toPublicProfile(record: StoredUserRecord): UserProfile {
+  const language: Locale = record.preferences?.language === 'es' ? 'es' : 'en';
+  const currency = record.preferences?.currency || DEFAULT_PREFERENCES.currency;
+  const timezone = record.preferences?.timezone;
+  const rawAccounts = Array.isArray(record.data?.accounts) ? record.data.accounts : [];
+  const rawTransactions = Array.isArray(record.data?.transactions) ? record.data.transactions : [];
+  const accountsWithSystem = ensureDeferredSystemAccount(rawAccounts, currency, language);
+  const { transactions: materializedTransactions } = materializeDueDeferredTransactions(
+    rawTransactions,
+    timezone
+  );
+
   return {
     id: record.id,
     fullName: record.fullName,
@@ -232,19 +251,20 @@ function toPublicProfile(record: StoredUserRecord): UserProfile {
     createdAt: record.createdAt,
     preferences: {
       accentColor: record.preferences?.accentColor || DEFAULT_PREFERENCES.accentColor,
-      currency: record.preferences?.currency || DEFAULT_PREFERENCES.currency,
-      language: record.preferences?.language === 'es' ? 'es' : 'en',
-      timezone: record.preferences?.timezone,
+      currency,
+      language,
+      timezone,
       sidebarCollapsed: Boolean(record.preferences?.sidebarCollapsed),
       accountsSortBy: normalizeSortOption(record.preferences?.accountsSortBy),
       accountsSortDirection: normalizeSortDirection(record.preferences?.accountsSortDirection),
       viewFilters: record.preferences?.viewFilters,
     },
     data: {
-      accounts: Array.isArray(record.data?.accounts) ? record.data.accounts : [],
-      transactions: Array.isArray(record.data?.transactions) ? record.data.transactions : [],
+      accounts: accountsWithSystem,
+      transactions: materializedTransactions,
       budgets: Array.isArray(record.data?.budgets) ? record.data.budgets : [],
       subscriptions: Array.isArray(record.data?.subscriptions) ? record.data.subscriptions : [],
+      deferredPlans: Array.isArray(record.data?.deferredPlans) ? record.data.deferredPlans : [],
       loans: Array.isArray(record.data?.loans) ? record.data.loans : [],
     },
   };
@@ -352,6 +372,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             subscriptions: Array.isArray(res.payload.data?.subscriptions)
               ? res.payload.data.subscriptions
               : [],
+            deferredPlans: Array.isArray(res.payload.data?.deferredPlans)
+              ? res.payload.data.deferredPlans
+              : [],
             loans: Array.isArray(res.payload.data?.loans) ? res.payload.data.loans : [],
           },
         };
@@ -397,6 +420,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           transactions: [],
           budgets: [],
           subscriptions: [],
+          deferredPlans: [],
           loans: [],
         },
       };
@@ -735,6 +759,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             transactions: [],
             budgets: [],
             subscriptions: [],
+            deferredPlans: [],
             loans: [],
           },
         };
@@ -783,6 +808,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           transactions: [],
           budgets: [],
           subscriptions: [],
+          deferredPlans: [],
           loans: [],
         },
       };
@@ -859,7 +885,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser((prev) => {
         if (!prev) return prev;
         const nextAccounts = prev.data.accounts.map((acc) =>
-          acc.id === id ? { ...acc, ...updates } : acc
+          acc.id === id && !acc.isSystem ? { ...acc, ...updates } : acc
         );
         const nextData: UserFinancialData = { ...prev.data, accounts: nextAccounts };
         const updatedProfile: UserProfile = { ...prev, data: nextData };
@@ -876,7 +902,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const deleteFinancialAccount = useCallback((id: string) => {
     setUser((prev) => {
       if (!prev) return prev;
-      const nextAccounts = prev.data.accounts.filter((acc) => acc.id !== id);
+      const target = prev.data.accounts.find((acc) => acc.id === id);
+      if (target?.isSystem) return prev;
+      const nextAccounts = prev.data.accounts.filter((acc) => acc.id !== id || acc.isSystem);
       const nextData: UserFinancialData = { ...prev.data, accounts: nextAccounts };
       const updatedProfile: UserProfile = { ...prev, data: nextData };
       const existing = readUserRecord(prev.id);
@@ -1253,6 +1281,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const addDeferredPlan = useCallback(
+    (plan: DeferredPlan, generatedTransactions: Transaction[]) => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const nextData: UserFinancialData = {
+          ...prev.data,
+          deferredPlans: [plan, ...(prev.data.deferredPlans ?? [])],
+          transactions: [...generatedTransactions, ...prev.data.transactions],
+        };
+        const updatedProfile: UserProfile = { ...prev, data: nextData };
+        const existing = readUserRecord(prev.id);
+        if (existing) {
+          writeUserRecord({ ...existing, data: nextData });
+        }
+        if (isSupabaseConfigured && supabase) {
+          void Promise.resolve(
+            supabase.from('deferred_plans').upsert({
+              id: plan.id,
+              user_id: prev.id,
+              kind: plan.kind,
+              name: plan.name,
+              total_amount: plan.totalAmount,
+              currency: plan.currency,
+              account_id: plan.accountId,
+              category_id: plan.categoryId ?? null,
+              installment_count: plan.installmentCount,
+              frequency: plan.frequency,
+              custom_days: plan.customDays ?? null,
+              start_date: plan.startDate,
+              created_at: plan.createdAt,
+            })
+          ).catch(() => {});
+        }
+        return updatedProfile;
+      });
+    },
+    []
+  );
+
+  const deleteDeferredPlan = useCallback((planId: string) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const nextPlans = (prev.data.deferredPlans ?? []).filter((p) => p.id !== planId);
+      const nextTransactions = prev.data.transactions.filter(
+        (tx) => tx.deferredPlanId !== planId
+      );
+      const nextData: UserFinancialData = {
+        ...prev.data,
+        deferredPlans: nextPlans,
+        transactions: nextTransactions,
+      };
+      const updatedProfile: UserProfile = { ...prev, data: nextData };
+      const existing = readUserRecord(prev.id);
+      if (existing) {
+        writeUserRecord({ ...existing, data: nextData });
+      }
+      if (isSupabaseConfigured && supabase) {
+        void Promise.resolve(
+          supabase.from('deferred_plans').delete().eq('id', planId).eq('user_id', prev.id)
+        ).catch(() => {});
+      }
+      return updatedProfile;
+    });
+  }, []);
+
   const restoreFromBackup = useCallback(async (rawJson: string): Promise<UserProfile> => {
     const parsed = JSON.parse(rawJson) as unknown;
     const candidate =
@@ -1297,6 +1390,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         transactions: Array.isArray(rec.data?.transactions) ? rec.data.transactions : [],
         budgets: Array.isArray(rec.data?.budgets) ? rec.data.budgets : [],
         subscriptions: Array.isArray(rec.data?.subscriptions) ? rec.data.subscriptions : [],
+        deferredPlans: Array.isArray(rec.data?.deferredPlans) ? rec.data.deferredPlans : [],
         loans: Array.isArray(rec.data?.loans) ? rec.data.loans : [],
       },
     };
@@ -1406,6 +1500,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           subscriptions: Array.isArray(dataCandidate.subscriptions)
             ? (dataCandidate.subscriptions as Subscription[])
             : [],
+          deferredPlans: Array.isArray(dataCandidate.deferredPlans)
+            ? (dataCandidate.deferredPlans as DeferredPlan[])
+            : [],
           loans: Array.isArray(dataCandidate.loans) ? (dataCandidate.loans as Loan[]) : [],
         };
 
@@ -1471,10 +1568,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((prev) => {
       if (!prev) return prev;
       const emptyData: UserFinancialData = {
-        accounts: [],
+        accounts: ensureDeferredSystemAccount([], prev.preferences.currency, prev.preferences.language),
         transactions: [],
         budgets: [],
         subscriptions: [],
+        deferredPlans: [],
         loans: [],
       };
       const cleanPreferences: UserPreferences = {
@@ -1627,6 +1725,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updateLoan,
         deleteLoan,
         recordLoanPayment,
+        addDeferredPlan,
+        deleteDeferredPlan,
         restoreFromBackup,
         exportBackup,
         exportUserBackup,

@@ -82,6 +82,7 @@ export function calculateTransactionSummary(
   let totalFxVariance = 0;
 
   for (const tx of transactions) {
+    if (tx.status === 'scheduled') continue;
     if (tx.excludeFromCashFlow) continue;
     const srcAccount = accountMap.get(tx.accountId);
     const srcCurrency = srcAccount?.currency ?? 'USD';

@@ -40,6 +40,7 @@ export interface PlanUsage {
   budgets: number;
   goals: number;
   recurring: number;
+  deferred: number;
   loans: number;
   aiQuestions: number;
 }
@@ -214,6 +215,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         budgets: 0,
         goals: 0,
         recurring: 0,
+        deferred: 0,
         loans: 0,
         aiQuestions: 0,
       };
@@ -227,14 +229,16 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     const budgets = user.data.budgets.filter((b) => b.kind === 'expense').length;
     const goals = user.data.budgets.filter((b) => b.kind === 'income').length;
     const recurring = user.data.subscriptions.filter((s) => s.isActive).length;
+    const deferred = (user.data.deferredPlans ?? []).length;
     const loans = (user.data.loans ?? []).filter((l) => l.paidAmount < l.principalAmount).length;
 
     return {
-      accounts: user.data.accounts.length,
+      accounts: user.data.accounts.filter((a) => !a.isSystem).length,
       monthlyTransactions,
       budgets,
       goals,
       recurring,
+      deferred,
       loans,
       aiQuestions: aiQuestionsUsed,
     };
@@ -257,6 +261,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
           return usage.goals < limit;
         case 'recurring':
           return usage.recurring < limit;
+        case 'deferred':
+          return usage.deferred < limit;
         case 'loans':
           return usage.loans < limit;
         case 'aiQuestions':

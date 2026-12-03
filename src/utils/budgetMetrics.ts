@@ -1,13 +1,20 @@
-import { Account, BudgetCategory, Transaction } from '../types/finance';
-import { isDateInTimePeriod, TimePeriodValue } from './dateRangeFilter';
+import { Account, BudgetCategory, BudgetPeriodType, Transaction } from '../types/finance';
+import {
+  isDateInTimePeriod,
+  resolveTimePeriodBounds,
+  TimePeriodValue,
+} from './dateRangeFilter';
 import { formatDateYYYYMMDD } from './localeDetection';
-import { getTransactionGlobalAmount } from './transactionMetrics';
+import { getTransactionGlobalAmount, parseLocalDate } from './transactionMetrics';
 
 export type ExpenseBudgetStatus = 'on_track' | 'near_limit' | 'exceeded';
 export type IncomeGoalStatus = 'in_progress' | 'achieved' | 'surpassed';
 
 export interface CategoryProgressMetrics {
   target: number;
+  baseTarget: number;
+  periodType: BudgetPeriodType;
+  isProrated: boolean;
   actual: number;
   remaining: number;
   progressPct: number;
@@ -48,6 +55,96 @@ function matchesCategory(tx: Transaction, category: BudgetCategory): boolean {
   return false;
 }
 
+function daysBetweenInclusive(startStr: string, endStr: string): number {
+  const s = parseLocalDate(startStr);
+  const e = parseLocalDate(endStr);
+  const ms = e.getTime() - s.getTime();
+  if (!Number.isFinite(ms)) return 1;
+  return Math.max(1, Math.round(ms / 86400000) + 1);
+}
+
+function overlapDaysInclusive(
+  aStart: string,
+  aEnd: string,
+  bStart: string,
+  bEnd: string
+): number {
+  const start = aStart > bStart ? aStart : bStart;
+  const end = aEnd < bEnd ? aEnd : bEnd;
+  if (start > end) return 0;
+  return daysBetweenInclusive(start, end);
+}
+
+export function getProratedBudgetTarget(
+  category: BudgetCategory,
+  baseTarget: number,
+  periodFilter?: TimePeriodValue,
+  referenceDate = new Date(),
+  timeZone?: string
+): { target: number; isProrated: boolean; periodType: BudgetPeriodType } {
+  const periodType: BudgetPeriodType = category.periodType ?? 'monthly';
+  if (!periodFilter || periodFilter.preset === 'all_time') {
+    return { target: baseTarget, isProrated: false, periodType };
+  }
+
+  const { startDate: filterStart, endDate: filterEnd } = resolveTimePeriodBounds(
+    periodFilter,
+    timeZone
+  );
+  if (!filterStart || !filterEnd) {
+    return { target: baseTarget, isProrated: false, periodType };
+  }
+
+  // Exact unit matches (zero rounding distortion)
+  if (
+    (periodType === 'daily' && periodFilter.preset === 'today') ||
+    (periodType === 'weekly' &&
+      (periodFilter.preset === 'this_week' || periodFilter.preset === 'last_7_days')) ||
+    (periodType === 'biweekly' && periodFilter.preset === 'biweekly') ||
+    (periodType === 'monthly' &&
+      (periodFilter.preset === 'this_month' || periodFilter.preset === 'last_month')) ||
+    (periodType === 'annual' &&
+      (periodFilter.preset === 'this_year' || periodFilter.preset === 'last_year')) ||
+    (periodType === 'custom' &&
+      periodFilter.preset === 'custom' &&
+      category.startDate === filterStart &&
+      category.endDate === filterEnd)
+  ) {
+    return { target: baseTarget, isProrated: false, periodType };
+  }
+
+  if (periodType === 'custom' && category.startDate && category.endDate) {
+    const totalBudgetDays = daysBetweenInclusive(category.startDate, category.endDate);
+    const overlap = overlapDaysInclusive(
+      category.startDate,
+      category.endDate,
+      filterStart,
+      filterEnd
+    );
+    const prorated = Math.round(baseTarget * (overlap / Math.max(1, totalBudgetDays)) * 100) / 100;
+    return { target: prorated, isProrated: true, periodType };
+  }
+
+  const filterDays = daysBetweenInclusive(filterStart, filterEnd);
+  const refDate = parseLocalDate(filterStart);
+  const year = refDate.getFullYear();
+  const month = refDate.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const daysInYear = isLeapYear ? 366 : 365;
+
+  let dailyRate = baseTarget / daysInMonth;
+  if (periodType === 'daily') dailyRate = baseTarget;
+  else if (periodType === 'weekly') dailyRate = baseTarget / 7;
+  else if (periodType === 'biweekly') dailyRate = baseTarget / 15;
+  else if (periodType === 'annual') dailyRate = baseTarget / daysInYear;
+  else if (periodType === 'monthly') dailyRate = baseTarget / daysInMonth;
+  else void referenceDate;
+
+  const prorated = Math.round(dailyRate * filterDays * 100) / 100;
+  return { target: prorated, isProrated: true, periodType };
+}
+
 export function calculateCategoryMetrics(
   category: BudgetCategory,
   transactions: Transaction[],
@@ -59,10 +156,18 @@ export function calculateCategoryMetrics(
   timeZone?: string
 ): CategoryProgressMetrics {
   const accountCurrencyMap = new Map(accounts.map((acc) => [acc.id, acc.currency]));
-  const target = convertToGlobal(category.targetAmount, category.currency || 'USD');
+  const baseTarget = convertToGlobal(category.targetAmount, category.currency || 'USD');
+  const { target, isProrated, periodType } = getProratedBudgetTarget(
+    category,
+    baseTarget,
+    periodFilter,
+    referenceDate,
+    timeZone
+  );
 
   let actual = 0;
   for (const tx of transactions) {
+    if (tx.status === 'scheduled') continue;
     if (tx.excludeFromCashFlow) continue;
     if (tx.type !== category.kind) continue;
     if (!matchesCategory(tx, category)) continue;
@@ -82,13 +187,13 @@ export function calculateCategoryMetrics(
     const remaining = target - actual;
     const status: ExpenseBudgetStatus =
       progressPct > 100 ? 'exceeded' : progressPct >= 80 ? 'near_limit' : 'on_track';
-    return { target, actual, remaining, progressPct, status };
+    return { target, baseTarget, periodType, isProrated, actual, remaining, progressPct, status };
   }
 
   const remaining = Math.max(0, target - actual);
   const status: IncomeGoalStatus =
     progressPct > 100 ? 'surpassed' : progressPct >= 100 ? 'achieved' : 'in_progress';
-  return { target, actual, remaining, progressPct, status };
+  return { target, baseTarget, periodType, isProrated, actual, remaining, progressPct, status };
 }
 
 export function calculateGlobalBudgetSummary(

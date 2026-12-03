@@ -4,9 +4,12 @@ import { parseLocalDate } from './transactionMetrics';
 
 export type TimePeriodPreset =
   | 'today'
+  | 'this_week'
   | 'last_7_days'
+  | 'biweekly'
   | 'this_month'
   | 'last_month'
+  | 'this_quarter'
   | 'last_3_months'
   | 'this_year'
   | 'last_year'
@@ -21,9 +24,12 @@ export interface TimePeriodValue {
 
 export const TIME_PERIOD_PRESETS: TimePeriodPreset[] = [
   'today',
+  'this_week',
   'last_7_days',
+  'biweekly',
   'this_month',
   'last_month',
+  'this_quarter',
   'last_3_months',
   'this_year',
   'last_year',
@@ -64,10 +70,37 @@ export function resolveTimePeriodBounds(
     case 'today':
       return { startDate: todayStr, endDate: todayStr };
 
+    case 'this_week': {
+      // Monday-to-Sunday current week (7 days)
+      const dayOfWeek = today.getDay(); // 0=Sun..6=Sat
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const start = new Date(today);
+      start.setDate(today.getDate() + diffToMonday);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      return { startDate: toYYYYMMDD(start), endDate: toYYYYMMDD(end) };
+    }
+
     case 'last_7_days': {
       const start = new Date(today);
       start.setDate(start.getDate() - 6);
       return { startDate: toYYYYMMDD(start), endDate: todayStr };
+    }
+
+    case 'biweekly': {
+      // 15-day half-month window (1-15 or 16-end, or 15 days)
+      const day = today.getDate();
+      if (day <= 15) {
+        return {
+          startDate: `${y}-${String(m + 1).padStart(2, '0')}-01`,
+          endDate: `${y}-${String(m + 1).padStart(2, '0')}-15`,
+        };
+      }
+      const lastDay = new Date(y, m + 1, 0).getDate();
+      return {
+        startDate: `${y}-${String(m + 1).padStart(2, '0')}-16`,
+        endDate: `${y}-${String(m + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
+      };
     }
 
     case 'this_month': {
@@ -75,6 +108,16 @@ export function resolveTimePeriodBounds(
       const lastDay = new Date(y, m + 1, 0).getDate();
       const end = `${y}-${String(m + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
       return { startDate: start, endDate: end };
+    }
+
+    case 'this_quarter': {
+      const qStartMonth = Math.floor(m / 3) * 3;
+      const qEndMonth = qStartMonth + 2;
+      const qEndLastDay = new Date(y, qEndMonth + 1, 0).getDate();
+      return {
+        startDate: `${y}-${String(qStartMonth + 1).padStart(2, '0')}-01`,
+        endDate: `${y}-${String(qEndMonth + 1).padStart(2, '0')}-${String(qEndLastDay).padStart(2, '0')}`,
+      };
     }
 
     case 'last_month': {

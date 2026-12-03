@@ -273,3 +273,60 @@ $$;
 revoke all on function public.set_user_locale(text) from public;
 grant execute on function public.set_user_locale(text) to authenticated;
 
+-- Deferred Expenses & Income Plans (Relational Mirror + RLS)
+create table if not exists public.deferred_plans (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('expense', 'income')),
+  name text not null,
+  total_amount numeric not null check (total_amount > 0),
+  currency text not null default 'USD',
+  account_id text not null,
+  category_id text,
+  installment_count integer not null check (installment_count >= 2),
+  frequency text not null check (frequency in ('weekly', 'biweekly', 'monthly', 'quarterly', 'custom')),
+  custom_days integer,
+  start_date date not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_deferred_plans_user_id on public.deferred_plans (user_id);
+
+alter table public.deferred_plans enable row level security;
+
+drop policy if exists "Users can view their own deferred plans" on public.deferred_plans;
+create policy "Users can view their own deferred plans"
+  on public.deferred_plans
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert their own deferred plans" on public.deferred_plans;
+create policy "Users can insert their own deferred plans"
+  on public.deferred_plans
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update their own deferred plans" on public.deferred_plans;
+create policy "Users can update their own deferred plans"
+  on public.deferred_plans
+  for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own deferred plans" on public.deferred_plans;
+create policy "Users can delete their own deferred plans"
+  on public.deferred_plans
+  for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop trigger if exists on_deferred_plan_updated on public.deferred_plans;
+create trigger on_deferred_plan_updated
+  before update on public.deferred_plans
+  for each row
+  execute function public.handle_user_vault_updated_at();
+

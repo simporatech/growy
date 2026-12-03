@@ -8,6 +8,7 @@ export function calculateAccountBalance(account: Account, transactions: Transact
   let balance = account.initialBalance;
 
   for (const tx of transactions) {
+    if (tx.status === 'scheduled') continue;
     const amount = Number(tx.amount) || 0;
     if (tx.type === 'income' && tx.accountId === account.id) {
       balance += amount;

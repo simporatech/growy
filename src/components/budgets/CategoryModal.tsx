@@ -10,7 +10,10 @@ import {
   getCategoryIconLabel,
 } from '../../data/categoryIcons';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { BudgetCategory, CategoryKind } from '../../types/finance';
+import { BudgetCategory, BudgetPeriodType, CategoryKind } from '../../types/finance';
+import { sortOptionsAlpha } from '../../utils/sortUtils';
+import { getTodayLocalDateString } from '../../utils/transactionMetrics';
+import { GlassDatePicker } from '../common/GlassDatePicker';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { GlassColorPicker } from '../settings/GlassColorPicker';
 import { CategoryIconBadge } from './CategoryIconBadge';
@@ -37,6 +40,10 @@ export function CategoryModal({
   const [kind, setKind] = useState<CategoryKind>(defaultKind);
   const [name, setName] = useState('');
   const [targetInput, setTargetInput] = useState('');
+  const [periodType, setPeriodType] = useState<BudgetPeriodType>('monthly');
+  const [startDate, setStartDate] = useState(() => getTodayLocalDateString());
+  const [endDate, setEndDate] = useState(() => getTodayLocalDateString());
+  const [periodOpen, setPeriodOpen] = useState(false);
   const [color, setColor] = useState(accentColor);
   const [iconId, setIconId] = useState(defaultKind === 'expense' ? 'utensils' : 'briefcase');
   const [iconOpen, setIconOpen] = useState(false);
@@ -48,27 +55,48 @@ export function CategoryModal({
       setKind(editingCategory.kind);
       setName(editingCategory.name);
       setTargetInput(String(editingCategory.targetAmount));
+      setPeriodType(editingCategory.periodType ?? 'monthly');
+      setStartDate(editingCategory.startDate ?? getTodayLocalDateString());
+      setEndDate(editingCategory.endDate ?? getTodayLocalDateString());
       setColor(editingCategory.color);
       setIconId(editingCategory.iconId);
     } else {
+      const today = getTodayLocalDateString();
       setKind(defaultKind);
       setName('');
       setTargetInput('');
+      setPeriodType('monthly');
+      setStartDate(today);
+      setEndDate(today);
       setColor(accentColor);
       setIconId(defaultKind === 'expense' ? 'utensils' : 'briefcase');
     }
     setIconOpen(false);
+    setPeriodOpen(false);
     setError(null);
   }, [isOpen, defaultKind, editingCategory, accentColor]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !iconOpen) onClose();
+      if (e.key === 'Escape' && !iconOpen && !periodOpen) onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, iconOpen, onClose]);
+  }, [isOpen, iconOpen, periodOpen, onClose]);
+
+  const periodOptions = useMemo(
+    () =>
+      sortOptionsAlpha([
+        { id: 'daily', label: t('budgets.period.daily') },
+        { id: 'weekly', label: t('budgets.period.weekly') },
+        { id: 'biweekly', label: t('budgets.period.biweekly') },
+        { id: 'monthly', label: t('budgets.period.monthly') },
+        { id: 'annual', label: t('budgets.period.annual') },
+        { id: 'custom', label: t('budgets.period.custom') },
+      ]),
+    [t]
+  );
 
   const iconGroups = useMemo(
     () =>
@@ -106,6 +134,11 @@ export function CategoryModal({
       return;
     }
 
+    if (periodType === 'custom' && (!startDate || !endDate || startDate > endDate)) {
+      setError(t('budgets.errorCustomDates'));
+      return;
+    }
+
     onSave({
       kind,
       name: name.trim(),
@@ -113,6 +146,9 @@ export function CategoryModal({
       iconId,
       targetAmount: parsedTarget,
       currency: editingCategory?.currency ?? globalCurrency,
+      periodType,
+      startDate: periodType === 'custom' ? startDate : undefined,
+      endDate: periodType === 'custom' ? endDate : undefined,
     });
     onClose();
   };
@@ -254,6 +290,50 @@ export function CategoryModal({
                     className="focus-dynamic-accent w-full min-h-[46px] rounded-xl bg-black/30 border border-white/[0.08] px-4 py-2.5 font-display text-base sm:text-sm text-white tabular-nums placeholder:text-white/30 outline-none transition-all"
                   />
                 </div>
+              </div>
+
+              {/* Budget Period Type */}
+              <div className="space-y-3">
+                <div>
+                  <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
+                    {t('budgets.periodLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPeriodOpen(true)}
+                    className="focus-dynamic-accent w-full min-h-[46px] flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.08] px-4 text-sm font-medium text-white hover:border-white/[0.18]"
+                  >
+                    <span className="truncate">
+                      {periodOptions.find((o) => o.id === periodType)?.label ??
+                        t('budgets.period.monthly')}
+                    </span>
+                    <ChevronDown className="h-4 w-4 text-[#B8B8BE] shrink-0" />
+                  </button>
+                </div>
+
+                {periodType === 'custom' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <GlassDatePicker
+                      label={t('period.fromLabel')}
+                      value={startDate}
+                      onChange={setStartDate}
+                    />
+                    <GlassDatePicker
+                      label={t('period.toLabel')}
+                      value={endDate}
+                      onChange={setEndDate}
+                    />
+                  </div>
+                )}
+
+                <GlassSelectModal
+                  isOpen={periodOpen}
+                  title={t('budgets.periodLabel')}
+                  value={periodType}
+                  options={periodOptions}
+                  onSelect={(id) => setPeriodType(id as BudgetPeriodType)}
+                  onClose={() => setPeriodOpen(false)}
+                />
               </div>
 
               {/* Color Swatches */}

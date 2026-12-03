@@ -12,12 +12,15 @@ import {
   FileSpreadsheet,
   FileText,
   Filter,
+  History,
   Landmark,
+  Layers,
   Lock,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -41,6 +44,11 @@ import { AccountCard } from './AccountCard';
 import { AccountModal } from './AccountModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { compareAlpha, sortOptionsAlpha } from '../../utils/sortUtils';
+import {
+  getDeferredSystemAccountName,
+  getDeferredSystemBreakdown,
+  isDeferredSystemAccount,
+} from '../../utils/deferredMetrics';
 
 type FilterType = 'all' | AccountType;
 
@@ -132,7 +140,7 @@ export function AccountsView() {
   } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const { tier, canCreate, canExport, limits, usage, isItemLocked, openUpgradeModal } =
     useSubscription();
 
@@ -148,9 +156,19 @@ export function AccountsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
+  const [systemHistoryOpen, setSystemHistoryOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
-  const accounts = user?.data.accounts ?? [];
+  const allAccounts = user?.data.accounts ?? [];
+  const accounts = useMemo(
+    () => allAccounts.filter((acc) => !isDeferredSystemAccount(acc)),
+    [allAccounts]
+  );
+  const systemAccount = useMemo(
+    () => allAccounts.find((acc) => isDeferredSystemAccount(acc)) ?? null,
+    [allAccounts]
+  );
+  const deferredPlans = user?.data.deferredPlans ?? [];
   const transactions = user?.data.transactions ?? [];
   const [sortBy, setSortBy] = useState<AccountsSortOption>(
     (savedAccountsFilters?.sortBy as AccountsSortOption) ??
@@ -234,6 +252,41 @@ export function AccountsView() {
       ),
     [accounts, transactions, convertBetween, globalCurrency]
   );
+
+  const trueNetWorth = useMemo(
+    () =>
+      calculateTotalPortfolioInGlobalCurrency(allAccounts, transactions, (amount, from) =>
+        convertBetween(amount, from, globalCurrency)
+      ),
+    [allAccounts, transactions, convertBetween, globalCurrency]
+  );
+
+  const systemBalance = useMemo(
+    () => (systemAccount ? calculateAccountBalance(systemAccount, transactions) : 0),
+    [systemAccount, transactions]
+  );
+
+  const systemBreakdown = useMemo(
+    () =>
+      getDeferredSystemBreakdown(
+        deferredPlans,
+        transactions,
+        (amt, from) => convertBetween(amt, from, globalCurrency),
+        systemAccount?.currency ?? globalCurrency
+      ),
+    [deferredPlans, transactions, convertBetween, globalCurrency, systemAccount?.currency]
+  );
+
+  const systemTransactions = useMemo(() => {
+    if (!systemAccount) return [];
+    return transactions
+      .filter(
+        (tx) =>
+          (tx.accountId === systemAccount.id || tx.toAccountId === systemAccount.id) &&
+          tx.status !== 'scheduled'
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [systemAccount, transactions]);
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 || activeFilter !== 'all' || activeCurrencyFilter !== 'all';
@@ -421,6 +474,14 @@ export function AccountsView() {
             <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
               {formatCurrencyAmount(totalPortfolio, globalCurrency)}
             </h1>
+            {(deferredPlans.length > 0 || Math.abs(systemBalance) > 0.005) && (
+              <p className="mt-1.5 text-xs sm:text-sm text-[#B8B8BE] tabular-nums">
+                {t('accounts.trueNetWorth')}:{' '}
+                <span className="font-semibold text-white">
+                  {formatCurrencyAmount(trueNetWorth, globalCurrency)}
+                </span>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -701,6 +762,75 @@ export function AccountsView() {
         </div>
       )}
 
+      {/* Protected System Accounts Section */}
+      {systemAccount && (
+        <section className="space-y-3 pt-2">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-[#B8B8BE]">
+                {t('accounts.systemAccountsTitle')}
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#B8B8BE]">
+                <Lock className="h-3 w-3 text-dynamic-accent" />
+                {t('accounts.systemBadge')}
+              </span>
+            </div>
+          </div>
+
+          <div className="glass-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-dynamic-accent/25">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border">
+                <Layers className="h-5 w-5 text-dynamic-accent" />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-base font-semibold text-white truncate">
+                    {getDeferredSystemAccountName(locale)}
+                  </h3>
+                  <span className="rounded-lg border border-white/[0.08] bg-black/30 px-2 py-0.5 font-mono text-[11px] text-[#B8B8BE]">
+                    {systemAccount.currency}
+                  </span>
+                </div>
+                <p className="text-xs text-[#B8B8BE] leading-relaxed">
+                  {t('accounts.systemDeferredDesc')}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs tabular-nums">
+                  <span className="text-dynamic-accent">
+                    {t('accounts.prepaidRemaining')}:{' '}
+                    +{formatCurrencyAmount(systemBreakdown.prepaidExpensesRemaining, globalCurrency)}
+                  </span>
+                  <span className="text-amber-300">
+                    {t('accounts.unearnedPending')}:{' '}
+                    -{formatCurrencyAmount(systemBreakdown.unearnedIncomePending, globalCurrency)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0">
+              <div className="text-left sm:text-right">
+                <p className="font-display text-xl font-bold text-white tabular-nums">
+                  {formatCurrencyAmount(systemBalance, systemAccount.currency)}
+                </p>
+                {systemAccount.currency !== globalCurrency && (
+                  <p className="text-xs text-[#B8B8BE] tabular-nums">
+                    ≈ {formatCurrencyAmount(convertBetween(systemBalance, systemAccount.currency, globalCurrency), globalCurrency)}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSystemHistoryOpen(true)}
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-xs font-semibold text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all"
+              >
+                <History className="h-3.5 w-3.5 text-dynamic-accent" />
+                <span>{t('accounts.viewHistory')}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Add / Edit Account Modal */}
       <AccountModal
         isOpen={modalOpen}
@@ -709,9 +839,10 @@ export function AccountsView() {
         onSave={handleSaveAccount}
       />
 
-      {/* Delete Account Confirmation Modal */}
+      {/* Delete Account & System History Modals */}
       {typeof document !== 'undefined' &&
         createPortal(
+          <>
           <AnimatePresence>
             {deletingAccount && (
               <motion.div
@@ -773,7 +904,96 @@ export function AccountsView() {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>,
+      </AnimatePresence>
+
+      {/* System Account Read-Only History Modal */}
+      <AnimatePresence>
+        {systemHistoryOpen && systemAccount && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setSystemHistoryOpen(false)}
+            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-md"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              initial={{ opacity: 0, scale: 0.96, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 24 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card w-full sm:max-w-lg max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden"
+            >
+              <div className="sm:hidden mx-auto mt-3 h-1.5 w-10 rounded-full bg-white/20 shrink-0" />
+              <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-white/[0.08] shrink-0">
+                <div className="min-w-0">
+                  <h3 className="font-display text-base font-semibold text-white truncate">
+                    {getDeferredSystemAccountName(locale)}
+                  </h3>
+                  <p className="text-xs text-[#B8B8BE]">{t('accounts.systemHistorySubtitle')}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSystemHistoryOpen(false)}
+                  aria-label="Close"
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white transition-colors shrink-0"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-2.5">
+                {systemTransactions.length === 0 ? (
+                  <p className="text-sm text-[#B8B8BE] text-center py-6">
+                    {t('accounts.systemHistoryEmpty')}
+                  </p>
+                ) : (
+                  systemTransactions.map((tx) => {
+                    const isCredit =
+                      tx.type === 'income' ||
+                      (tx.type === 'transfer' && tx.toAccountId === systemAccount.id);
+                    const amt =
+                      tx.type === 'transfer' && tx.toAccountId === systemAccount.id
+                        ? tx.toAmount ?? tx.amount
+                        : tx.amount;
+                    return (
+                      <div
+                        key={tx.id}
+                        className="rounded-2xl border border-white/[0.07] bg-black/25 px-4 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-white truncate">
+                            {tx.description || getDeferredSystemAccountName(locale)}
+                          </p>
+                          <p className="text-xs text-[#B8B8BE] tabular-nums">
+                            {tx.date}
+                            {tx.isDeferredInitial
+                              ? ` · ${t('deferred.badgeInitial')}`
+                              : tx.installmentIndex && tx.installmentTotal
+                                ? ` · ${tx.installmentIndex}/${tx.installmentTotal}`
+                                : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-sm font-semibold tabular-nums shrink-0 ${
+                            isCredit ? 'text-dynamic-accent' : 'text-coral'
+                          }`}
+                        >
+                          {isCredit ? '+' : '-'}
+                          {formatCurrencyAmount(amt, systemAccount.currency)}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+          </>,
           document.body
         )}
     </div>

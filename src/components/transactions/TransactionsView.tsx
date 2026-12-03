@@ -124,15 +124,18 @@ const SORT_OPTIONS: { id: TransactionsSortOption; labelKey: string }[] = [
 export function TransactionsView({
   onNavigateToLoan,
   onNavigateToRecurring,
+  onNavigateToDeferred,
 }: {
   onNavigateToLoan?: (loanId: string) => void;
   onNavigateToRecurring?: (recurringId: string) => void;
+  onNavigateToDeferred?: (planId: string) => void;
 }) {
   const {
     user,
     addTransaction,
     updateTransaction,
     deleteTransaction,
+    deleteDeferredPlan,
     updateUserPreferences,
   } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
@@ -842,6 +845,7 @@ export function TransactionsView({
                         onDelete={() => setDeletingTx(tx)}
                         onNavigateToLoan={onNavigateToLoan}
                         onNavigateToRecurring={onNavigateToRecurring}
+                        onNavigateToDeferred={onNavigateToDeferred}
                       />
                     );
                   })}
@@ -894,23 +898,27 @@ export function TransactionsView({
                 </div>
                 <div>
                   <h3 id="delete-tx-title" className="font-display text-lg font-semibold text-white">
-                    {deletingTx.loanId && deletingTx.loanEntryKind === 'disbursement'
-                      ? t('transactions.deleteLoanDisbursementTitle')
-                      : deletingTx.loanId && deletingTx.loanEntryKind === 'repayment'
-                        ? t('transactions.deleteLoanRepaymentTitle')
-                        : t('transactions.deleteTitle')}
+                    {deletingTx.deferredPlanId
+                      ? t('deferred.deleteTxTitle')
+                      : deletingTx.loanId && deletingTx.loanEntryKind === 'disbursement'
+                        ? t('transactions.deleteLoanDisbursementTitle')
+                        : deletingTx.loanId && deletingTx.loanEntryKind === 'repayment'
+                          ? t('transactions.deleteLoanRepaymentTitle')
+                          : t('transactions.deleteTitle')}
                   </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#B8B8BE]">
-                    {deletingTx.loanId && deletingTx.loanEntryKind === 'disbursement'
-                      ? t('transactions.deleteLoanDisbursementWarning')
-                      : deletingTx.loanId && deletingTx.loanEntryKind === 'repayment'
-                        ? t('transactions.deleteLoanRepaymentWarning')
-                        : t('transactions.deleteWarning')}
+                    {deletingTx.deferredPlanId
+                      ? t('deferred.deleteTxWarning')
+                      : deletingTx.loanId && deletingTx.loanEntryKind === 'disbursement'
+                        ? t('transactions.deleteLoanDisbursementWarning')
+                        : deletingTx.loanId && deletingTx.loanEntryKind === 'repayment'
+                          ? t('transactions.deleteLoanRepaymentWarning')
+                          : t('transactions.deleteWarning')}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setDeletingTx(null)}
@@ -918,15 +926,34 @@ export function TransactionsView({
                 >
                   {t('settings.cancel')}
                 </button>
+                {deletingTx.deferredPlanId && onNavigateToDeferred && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const planId = deletingTx.deferredPlanId!;
+                      setDeletingTx(null);
+                      onNavigateToDeferred(planId);
+                    }}
+                    className="min-h-[44px] rounded-xl border border-dynamic-accent bg-dynamic-accent-soft px-4 py-2 text-sm font-semibold text-dynamic-accent hover:opacity-90 active:scale-[0.98] transition-all"
+                  >
+                    {t('deferred.viewPlan')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
-                    deleteTransaction(deletingTx.id);
+                    if (deletingTx.deferredPlanId) {
+                      deleteDeferredPlan(deletingTx.deferredPlanId);
+                    } else {
+                      deleteTransaction(deletingTx.id);
+                    }
                     setDeletingTx(null);
                   }}
                   className="min-h-[44px] rounded-xl bg-coral px-4 py-2 text-sm font-semibold text-[#1A1A1C] hover:bg-coral/90 active:scale-[0.98] transition-all"
                 >
-                  {t('transactions.confirmDeleteBtn')}
+                  {deletingTx.deferredPlanId
+                    ? t('deferred.deleteEntirePlan')
+                    : t('transactions.confirmDeleteBtn')}
                 </button>
               </div>
             </motion.div>

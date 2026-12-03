@@ -44,7 +44,10 @@ export function buildCashFlowBuckets(
 ): CashFlowBucket[] {
   const accountCurrencyMap = new Map(accounts.map((a) => [a.id, a.currency]));
   const operational = transactions.filter(
-    (tx) => !tx.excludeFromCashFlow && (tx.type === 'income' || tx.type === 'expense')
+    (tx) =>
+      tx.status !== 'scheduled' &&
+      !tx.excludeFromCashFlow &&
+      (tx.type === 'income' || tx.type === 'expense')
   );
 
   const useMonthlyBuckets =
@@ -156,7 +159,7 @@ export function buildSpendingSlices(
 
   let grandTotal = 0;
   for (const tx of transactions) {
-    if (tx.excludeFromCashFlow || tx.type !== 'expense') continue;
+    if (tx.status === 'scheduled' || tx.excludeFromCashFlow || tx.type !== 'expense') continue;
     const srcCur = accountCurrencyMap.get(tx.accountId) ?? globalCurrency;
     const amt = getTransactionGlobalAmount(tx, srcCur, convertToGlobal, globalCurrency);
     if (amt <= 0) continue;

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeftRight,
+  CalendarClock,
   ChevronDown,
   TrendingDown,
   TrendingUp,
@@ -13,8 +14,21 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
-import { Account, BudgetCategory, Transaction, TransactionType } from '../../types/finance';
+import {
+  Account,
+  BudgetCategory,
+  DeferredFrequency,
+  Transaction,
+  TransactionType,
+} from '../../types/finance';
 import { calculateAccountBalance, formatCurrencyAmount } from '../../utils/accountMetrics';
+import {
+  computeInstallmentDates,
+  createDeferredPlanBundle,
+  DEFERRED_SYSTEM_ACCOUNT_ID,
+  isDeferredSystemAccount,
+  splitAmountIntoInstallments,
+} from '../../utils/deferredMetrics';
 import { getTodayLocalDateString } from '../../utils/transactionMetrics';
 import { AccountIconBadge } from '../accounts/AccountIconBadge';
 import { CategoryIconBadge } from '../budgets/CategoryIconBadge';
@@ -203,10 +217,19 @@ export function TransactionModal({
   onClose,
   onSave,
 }: TransactionModalProps) {
-  const { user } = useAuth();
+  const { user, addDeferredPlan } = useAuth();
   const { t } = useLanguage();
   const { currency: globalCurrency, convertBetween } = useCurrency();
-  const { isItemLocked } = useSubscription();
+  const { isItemLocked, canCreate, limits, openUpgradeModal } = useSubscription();
+
+  const selectableAccounts = useMemo(
+    () => accounts.filter((a) => !isDeferredSystemAccount(a)),
+    [accounts]
+  );
+  const systemAccount = useMemo(
+    () => accounts.find((a) => isDeferredSystemAccount(a)),
+    [accounts]
+  );
 
   const [type, setType] = useState<TransactionType>('expense');
   const [date, setDate] = useState(() => getTodayLocalDateString(user?.preferences.timezone));
@@ -216,6 +239,11 @@ export function TransactionModal({
   const [amountInput, setAmountInput] = useState('');
   const [toAmountInput, setToAmountInput] = useState('');
   const [description, setDescription] = useState('');
+  const [isDeferred, setIsDeferred] = useState(false);
+  const [installmentCountInput, setInstallmentCountInput] = useState('12');
+  const [deferredFrequency, setDeferredFrequency] = useState<DeferredFrequency>('monthly');
+  const [customDaysInput, setCustomDaysInput] = useState('30');
+  const [deferredFreqOpen, setDeferredFreqOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const accountBalances = useMemo(() => {
@@ -244,9 +272,10 @@ export function TransactionModal({
         editingTransaction.toAmount !== undefined ? String(editingTransaction.toAmount) : ''
       );
       setDescription(editingTransaction.description ?? '');
+      setIsDeferred(false);
     } else {
-      const firstAcc = accounts[0]?.id ?? '';
-      const secondAcc = accounts[1]?.id ?? '';
+      const firstAcc = selectableAccounts[0]?.id ?? '';
+      const secondAcc = selectableAccounts[1]?.id ?? '';
       setType('expense');
       setDate(getTodayLocalDateString(user?.preferences.timezone));
       setAccountId(firstAcc);
@@ -255,9 +284,13 @@ export function TransactionModal({
       setAmountInput('');
       setToAmountInput('');
       setDescription('');
+      setIsDeferred(false);
+      setInstallmentCountInput('12');
+      setDeferredFrequency('monthly');
+      setCustomDaysInput('30');
     }
     setError(null);
-  }, [isOpen, editingTransaction, accounts]);
+  }, [isOpen, editingTransaction, selectableAccounts, user?.preferences.timezone]);
 
   useEffect(() => {
     if (type === 'transfer') return;
@@ -269,12 +302,18 @@ export function TransactionModal({
   }, [type, categoryId, matchingCategories, editingTransaction]);
 
   useEffect(() => {
-    if (type !== 'transfer' || accounts.length < 2) return;
+    if (type === 'transfer') {
+      setIsDeferred(false);
+    }
+  }, [type]);
+
+  useEffect(() => {
+    if (type !== 'transfer' || selectableAccounts.length < 2) return;
     if (!toAccountId || toAccountId === accountId) {
-      const alt = accounts.find((a) => a.id !== accountId);
+      const alt = selectableAccounts.find((a) => a.id !== accountId);
       if (alt) setToAccountId(alt.id);
     }
-  }, [type, accountId, toAccountId, accounts]);
+  }, [type, accountId, toAccountId, selectableAccounts]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -285,12 +324,47 @@ export function TransactionModal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  const sourceAccount = accounts.find((a) => a.id === accountId);
-  const destinationAccount = accounts.find((a) => a.id === toAccountId);
+  const sourceAccount = selectableAccounts.find((a) => a.id === accountId);
+  const destinationAccount = selectableAccounts.find((a) => a.id === toAccountId);
   const destinationOptions = useMemo(
-    () => accounts.filter((a) => a.id !== accountId),
-    [accounts, accountId]
+    () => selectableAccounts.filter((a) => a.id !== accountId),
+    [selectableAccounts, accountId]
   );
+
+  const parsedInstallments = Math.max(2, Math.floor(Number(installmentCountInput) || 0));
+  const parsedCustomDays = Math.max(1, Math.floor(Number(customDaysInput) || 30));
+
+  const deferredFreqOptions = useMemo(
+    () =>
+      sortOptionsAlpha([
+        { id: 'weekly', label: t('subs.freq.weekly') },
+        { id: 'biweekly', label: t('subs.freq.biweekly') },
+        { id: 'monthly', label: t('subs.freq.monthly') },
+        { id: 'quarterly', label: t('subs.freq.quarterly') },
+        { id: 'custom', label: t('deferred.freqCustom') },
+      ]),
+    [t]
+  );
+
+  const deferredPreview = useMemo(() => {
+    const amt = Number(amountInput);
+    if (!isDeferred || !Number.isFinite(amt) || amt <= 0 || parsedInstallments < 2) {
+      return null;
+    }
+    const amounts = splitAmountIntoInstallments(amt, parsedInstallments);
+    const dates = computeInstallmentDates(
+      date,
+      parsedInstallments,
+      deferredFrequency,
+      parsedCustomDays
+    );
+    return {
+      firstAmount: amounts[0],
+      finalAmount: amounts[amounts.length - 1],
+      firstDate: dates[0],
+      lastDate: dates[dates.length - 1],
+    };
+  }, [isDeferred, amountInput, parsedInstallments, date, deferredFrequency, parsedCustomDays]);
 
   const isCrossCurrency =
     type === 'transfer' &&
@@ -378,6 +452,51 @@ export function TransactionModal({
     }
 
     const chosenCategory = matchingCategories.find((c) => c.id === categoryId);
+
+    if (!editingTransaction && isDeferred) {
+      if (!canCreate('deferred')) {
+        openUpgradeModal(
+          limits.maxDeferred === 0
+            ? t('billing.limit.deferredLocked')
+            : t('billing.limit.deferred').replace('{max}', String(limits.maxDeferred))
+        );
+        return;
+      }
+      const rawCount = Math.floor(Number(installmentCountInput) || 0);
+      if (rawCount < 2 || rawCount > 120) {
+        setError(t('deferred.errorInstallments'));
+        return;
+      }
+      const sysId = systemAccount?.id ?? DEFERRED_SYSTEM_ACCOUNT_ID;
+      const sysCurrency = systemAccount?.currency ?? globalCurrency;
+      const planName =
+        description.trim() || chosenCategory?.name || t(`transactions.type.${type}` as const);
+      const { plan, transactions: generatedTxs } = createDeferredPlanBundle({
+        id: crypto.randomUUID(),
+        kind: type,
+        name: planName,
+        totalAmount: parsedAmount,
+        accountId,
+        accountCurrency: sourceAccount.currency,
+        systemAccountId: sysId,
+        systemCurrency: sysCurrency,
+        categoryId,
+        installmentCount: rawCount,
+        frequency: deferredFrequency,
+        customDays: deferredFrequency === 'custom' ? parsedCustomDays : undefined,
+        startDate: date,
+        iconId: chosenCategory?.iconId ?? 'layers',
+        color: chosenCategory?.color ?? '#97f2cc',
+        description: description.trim() || undefined,
+        globalCurrency,
+        convertBetween,
+        timeZone: user?.preferences.timezone,
+      });
+      addDeferredPlan(plan, generatedTxs);
+      onClose();
+      return;
+    }
+
     const globalAmountSnapshot = convertBetween(
       parsedAmount,
       sourceAccount.currency,
@@ -554,7 +673,7 @@ export function TransactionModal({
                       <AccountSelectDropdown
                         label={t('txModal.accountLabel')}
                         value={accountId}
-                        accounts={accounts}
+                        accounts={selectableAccounts}
                         balances={accountBalances}
                         placeholder={t('txModal.errorAccount')}
                         onChange={setAccountId}
@@ -582,7 +701,7 @@ export function TransactionModal({
                       <AccountSelectDropdown
                         label={t('txModal.fromAccountLabel')}
                         value={accountId}
-                        accounts={accounts}
+                        accounts={selectableAccounts}
                         balances={accountBalances}
                         placeholder={t('txModal.errorAccount')}
                         onChange={setAccountId}
@@ -690,6 +809,179 @@ export function TransactionModal({
                     className="focus-dynamic-accent w-full h-12 rounded-xl bg-black/30 border border-white/[0.08] px-4 text-base sm:text-sm text-white placeholder:text-white/30 outline-none transition-all"
                   />
                 </div>
+
+                {/* Spread Over Time (Deferred) Toggle for Expense / Income */}
+                {!editingTransaction && type !== 'transfer' && (
+                  <div className="rounded-2xl border border-white/[0.08] bg-black/25 p-4 space-y-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border">
+                          <CalendarClock className="h-4 w-4 text-dynamic-accent" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white truncate">
+                            {t('deferred.toggleTitle')}
+                          </p>
+                          <p className="text-xs text-[#B8B8BE] leading-snug">
+                            {t('deferred.toggleSubtitle')}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isDeferred}
+                        onClick={() => {
+                          if (!isDeferred && !canCreate('deferred')) {
+                            openUpgradeModal(
+                              limits.maxDeferred === 0
+                                ? t('billing.limit.deferredLocked')
+                                : t('billing.limit.deferred').replace(
+                                    '{max}',
+                                    String(limits.maxDeferred)
+                                  )
+                            );
+                            return;
+                          }
+                          setIsDeferred((prev) => !prev);
+                        }}
+                        className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                          isDeferred
+                            ? 'bg-dynamic-accent border-dynamic-accent'
+                            : 'bg-white/[0.1] border-white/[0.12]'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-[#1A1A1C] shadow transition-transform ${
+                            isDeferred ? 'translate-x-6' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isDeferred && (
+                      <div className="space-y-3 pt-2 border-t border-white/[0.06]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label
+                              htmlFor="tx-deferred-count"
+                              className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5"
+                            >
+                              {t('deferred.installmentsLabel')}
+                            </label>
+                            <input
+                              id="tx-deferred-count"
+                              type="number"
+                              min="2"
+                              max="120"
+                              inputMode="numeric"
+                              value={installmentCountInput}
+                              onChange={(e) => setInstallmentCountInput(e.target.value)}
+                              className="focus-dynamic-accent w-full h-11 rounded-xl bg-black/35 border border-white/[0.08] px-3.5 text-base sm:text-sm text-white tabular-nums outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
+                              {t('deferred.frequencyLabel')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDeferredFreqOpen(true)}
+                              className="focus-dynamic-accent w-full h-11 flex items-center justify-between gap-2 rounded-xl bg-black/35 border border-white/[0.08] px-3.5 text-sm text-white hover:border-white/[0.18]"
+                            >
+                              <span className="truncate">
+                                {deferredFreqOptions.find((o) => o.id === deferredFrequency)
+                                  ?.label ?? t('subs.freq.monthly')}
+                              </span>
+                              <ChevronDown className="h-4 w-4 text-[#B8B8BE] shrink-0" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {deferredFrequency === 'custom' && (
+                          <div>
+                            <label
+                              htmlFor="tx-deferred-custom-days"
+                              className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5"
+                            >
+                              {t('deferred.customDaysLabel')}
+                            </label>
+                            <input
+                              id="tx-deferred-custom-days"
+                              type="number"
+                              min="1"
+                              max="365"
+                              inputMode="numeric"
+                              value={customDaysInput}
+                              onChange={(e) => setCustomDaysInput(e.target.value)}
+                              className="focus-dynamic-accent w-full h-11 rounded-xl bg-black/35 border border-white/[0.08] px-3.5 text-base sm:text-sm text-white tabular-nums outline-none"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDate(getTodayLocalDateString(user?.preferences.timezone))
+                            }
+                            className="h-9 rounded-lg border border-white/[0.1] bg-white/[0.05] px-3 text-xs font-medium text-white hover:bg-white/[0.1]"
+                          >
+                            {t('deferred.startTodayBtn')}
+                          </button>
+                        </div>
+
+                        {deferredPreview && (
+                          <div className="rounded-xl border border-dynamic-accent/30 bg-dynamic-accent-subtle px-3.5 py-2.5 text-xs text-white/90 leading-relaxed space-y-1">
+                            <p className="font-semibold text-dynamic-accent tabular-nums">
+                              {deferredPreview.firstAmount === deferredPreview.finalAmount
+                                ? t('deferred.previewEven')
+                                    .replace('{n}', String(parsedInstallments))
+                                    .replace(
+                                      '{amt}',
+                                      formatCurrencyAmount(
+                                        deferredPreview.firstAmount,
+                                        systemAccount?.currency ?? globalCurrency
+                                      )
+                                    )
+                                : t('deferred.previewRemainder')
+                                    .replace('{nMinus1}', String(parsedInstallments - 1))
+                                    .replace(
+                                      '{base}',
+                                      formatCurrencyAmount(
+                                        deferredPreview.firstAmount,
+                                        systemAccount?.currency ?? globalCurrency
+                                      )
+                                    )
+                                    .replace(
+                                      '{final}',
+                                      formatCurrencyAmount(
+                                        deferredPreview.finalAmount,
+                                        systemAccount?.currency ?? globalCurrency
+                                      )
+                                    )}
+                            </p>
+                            <p className="text-[#D1D1D6] tabular-nums">
+                              {t('deferred.previewDates')
+                                .replace('{first}', deferredPreview.firstDate)
+                                .replace('{last}', deferredPreview.lastDate)}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <GlassSelectModal
+                  isOpen={deferredFreqOpen}
+                  title={t('deferred.frequencyLabel')}
+                  value={deferredFrequency}
+                  options={deferredFreqOptions}
+                  onSelect={(id) => setDeferredFrequency(id as DeferredFrequency)}
+                  onClose={() => setDeferredFreqOpen(false)}
+                />
               </form>
             </div>
 
