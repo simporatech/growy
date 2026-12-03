@@ -7,6 +7,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { DeviceLimitModal } from './components/auth/DeviceLimitModal';
+import { UpgradeModal } from './components/common/UpgradeModal';
 import { AppShell } from './components/layout/AppShell';
 import { LegalPage } from './components/legal/LegalPage';
 import { useLegalRoute } from './utils/legalRoute';
@@ -84,6 +85,7 @@ function AppContent() {
     <>
       {user ? <AppShell /> : <AuthScreen />}
       <DeviceLimitModal />
+      <UpgradeModal />
       {passwordResetSuccess && (
         <div
           role="status"

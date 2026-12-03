@@ -3,6 +3,11 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Free Plan Strictly Local-Only & 1-Device Architecture (`plans.ts`, `deviceSession.ts`, `AuthContext.tsx`, `SubscriptionContext.tsx`, `AppShell.tsx`, `DeviceLimitModal.tsx`, `OverviewView.tsx`):**
+  - Reverted Free plan `maxDevices` from `2` back to `1` and disabled all financial data push/pull sync (`user_vaults`, `deferred_plans`) when `effectiveTier === 'free'` (keeping auth, `user_subscriptions` lookup, and device session guard active, while retaining the `isLoadingSubscription` race-condition fix).
+  - Updated sidebar sync status pill to display clickable `Local Only` (`Solo local`) with upgrade tooltip/modal on Free plan.
+  - Added automatic `growy-backup-YYYY-MM-DD.json` download confirmation modal before signing out on Free plan (`AppShell.tsx`) and a quick JSON backup restore card on empty `OverviewView` for Free users.
+  - Added high-friction `1 / 1 — Local Data Loss Risk` warning in `DeviceLimitModal.tsx` requiring checkbox acknowledgment + typing `CONFIRM` / `CONFIRMAR` before remote sign-out unlocks, alongside a prominent `Upgrade to Plus/Pro` CTA.
 - **Deferred Income Conversion, Centered Color Picker & Loans UX Polish (`deferredMetrics.ts`, `ConvertToDeferredModal.tsx`, `GlassColorPicker.tsx`, `LoansView.tsx`, `LoanCard.tsx`):**
   - Extended `Convert to Deferred` (`Diferir movimiento`) to support both standalone `Expense` and `Income` transactions (keeping real `Source Account` cash intact for income via `isDeferredInitial: true` + liability in `Deferred Balance (System)` and `N` child income installments).
   - Centered `GlassColorPicker` in the viewport via `createPortal` with backdrop overlay (`z-[140]`), body scroll lock, Escape/backdrop dismiss, and `44px` tap targets.

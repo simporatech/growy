@@ -744,6 +744,7 @@ export const es: Record<TranslationKey, string> = {
   'sync.syncing': 'Sincronizando...',
   'sync.offline': 'Sin conexión · Local',
   'sync.localOnly': 'Solo local',
+  'sync.localOnlyTooltip': 'El plan Gratis guarda tus datos solo en este dispositivo. Mejora a Plus o Pro para sincronización en la nube.',
 
   // Active Devices & Session Management
   'devices.title': 'Dispositivos activos',
@@ -759,7 +760,13 @@ export const es: Record<TranslationKey, string> = {
   'devices.loading': 'Cargando dispositivos activos...',
   'devices.empty': 'No hay sesiones activas registradas.',
   'devices.limitTitle': 'Límite de dispositivos alcanzado',
-  'devices.limitSubtitle': 'Ya tienes sesión iniciada en {n} dispositivos. Cierra sesión en uno de ellos para continuar aquí.',
+  'devices.limitSubtitle': 'Ya tienes sesión iniciada en {n} dispositivo(s). Cierra sesión en uno para continuar aquí.',
+  'devices.freeDataLossBadge': 'Riesgo de pérdida local',
+  'devices.freeWarningTitle': 'Tu plan Gratis admite solo 1 dispositivo y NO sincroniza en la nube.',
+  'devices.freeWarningBody': 'Todos tus registros financieros viven ÚNICAMENTE en tu otro dispositivo ({device}). Si fuerzas el cierre de sesión allá para continuar aquí, iniciarás con una cuenta vacía aquí y perderás acceso permanente a esos registros locales a menos que hayas exportado un respaldo JSON allá primero.',
+  'devices.freeAckCheckbox': 'Entiendo que mis datos en el otro dispositivo NO están en la nube y se perderán si no exporté un respaldo JSON.',
+  'devices.freeConfirmPrompt': 'Escribe {keyword} para habilitar el cierre remoto:',
+  'devices.freeUpgradeCta': 'Mejorar a Plus/Pro para sincronización y multidispositivo',
   'devices.remoteSignedOutNotice': 'Se cerró esta sesión desde otro dispositivo.',
 
   // Billing, Plans & Legal
@@ -781,7 +788,14 @@ export const es: Record<TranslationKey, string> = {
   'billing.feat.freeTx': '40 transacciones al mes',
   'billing.feat.freeBudgetsGoals': '10 presupuestos y 4 metas de ingreso',
   'billing.feat.freeAi': '5 consultas de Growy Intelligence / mes',
-  'billing.feat.freeDevices': '2 dispositivos activos',
+  'billing.feat.freeDevices': '1 dispositivo activo (Solo local, sin nube)',
+  'billing.limit.cloudSync': 'La sincronización en la nube y el acceso multidispositivo están disponibles en Growy Plus y Growy Pro.',
+  'auth.freeLogoutTitle': '¿Descargar respaldo local antes de salir?',
+  'auth.freeLogoutBody': 'Estás en el plan Gratis (Solo local). Tus datos financieros se guardan únicamente en este dispositivo y no se sincronizan en la nube. Descargaremos automáticamente un respaldo JSON antes de cerrar sesión para que no pierdas tus registros.',
+  'auth.freeLogoutConfirmBtn': 'Descargar respaldo y cerrar sesión',
+  'auth.freeLogoutUpgradeBtn': 'Mejorar para sincronización en la nube',
+  'overview.freeLocalRestoreTitle': 'Plan Gratis · Almacenamiento solo local',
+  'overview.freeLocalRestoreDesc': 'Tus datos se guardan solo en este dispositivo. Restaura un archivo de respaldo JSON descargado cuando quieras, o mejora para sincronización en la nube.',
   'billing.feat.plusAccounts': 'Hasta 8 cuentas',
   'billing.feat.plusTx': '300 transacciones al mes',
   'billing.feat.plusBudgetsGoals': '25 presupuestos y 10 metas de ingreso',

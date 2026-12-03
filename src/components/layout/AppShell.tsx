@@ -9,9 +9,11 @@ import {
   Cloud,
   CloudOff,
   Crown,
+  Download,
   HandCoins,
   Landmark,
   LayoutDashboard,
+  Lock,
   LogOut,
   MoreHorizontal,
   PanelLeftClose,
@@ -21,6 +23,7 @@ import {
   Settings,
   Sparkles,
   Target,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -31,7 +34,6 @@ import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscrip
 import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
-import { UpgradeModal } from '../common/UpgradeModal';
 import { DeferredView } from '../deferred/DeferredView';
 import { GrowyIntelligenceView } from '../intelligence/GrowyIntelligenceView';
 import { LoansView } from '../loans/LoansView';
@@ -144,7 +146,8 @@ function SidebarTooltip({ label, show }: { label: string; show: boolean }) {
 }
 
 export function AppShell() {
-  const { user, syncStatus, signOut, updateUserPreferences, applyAutoBilling } = useAuth();
+  const { user, syncStatus, signOut, exportUserBackup, updateUserPreferences, applyAutoBilling } =
+    useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const {
     tier,
@@ -164,6 +167,25 @@ export function AppShell() {
   const [highlightedRecurringId, setHighlightedRecurringId] = useState<string | null>(null);
   const [highlightedDeferredId, setHighlightedDeferredId] = useState<string | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [freeLogoutModalOpen, setFreeLogoutModalOpen] = useState(false);
+
+  const isFreeLocalOnly = tier === 'free' && status !== 'trialing' && !isLifetime;
+
+  const handleRequestSignOut = () => {
+    if (isFreeLocalOnly) {
+      setFreeLogoutModalOpen(true);
+    } else {
+      signOut();
+    }
+  };
+
+  const handleBackupAndSignOut = () => {
+    exportUserBackup();
+    setFreeLogoutModalOpen(false);
+    window.setTimeout(() => {
+      signOut();
+    }, 250);
+  };
 
   const handleNavigateToLoan = useCallback((loanId: string) => {
     setActiveTab('loans');
@@ -402,28 +424,34 @@ export function AppShell() {
                     <SidebarTooltip label={planBadgeLabel} show={collapsed} />
                   </button>
 
-                  <div
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isFreeLocalOnly || syncStatus === 'local_only') {
+                        openUpgradeModal(t('billing.limit.cloudSync'));
+                      }
+                    }}
                     title={
-                      syncStatus === 'synced'
-                        ? t('sync.synced')
-                        : syncStatus === 'syncing'
-                          ? t('sync.syncing')
-                          : syncStatus === 'offline'
-                            ? t('sync.offline')
-                            : t('sync.localOnly')
+                      isFreeLocalOnly || syncStatus === 'local_only'
+                        ? t('sync.localOnlyTooltip')
+                        : syncStatus === 'synced'
+                          ? t('sync.synced')
+                          : syncStatus === 'syncing'
+                            ? t('sync.syncing')
+                            : t('sync.offline')
                     }
-                    className="flex h-8 w-11 mx-auto items-center justify-center rounded-xl border border-white/[0.06] bg-black/25"
+                    className="flex h-8 w-11 mx-auto items-center justify-center rounded-xl border border-white/[0.06] bg-black/25 hover:border-white/[0.15] transition-colors"
                   >
-                    {syncStatus === 'syncing' ? (
+                    {isFreeLocalOnly || syncStatus === 'local_only' ? (
+                      <Lock className="h-3.5 w-3.5 text-[#B8B8BE]" />
+                    ) : syncStatus === 'syncing' ? (
                       <RefreshCw className="h-3.5 w-3.5 text-dynamic-accent animate-spin" />
                     ) : syncStatus === 'offline' ? (
                       <CloudOff className="h-3.5 w-3.5 text-coral" />
-                    ) : syncStatus === 'synced' ? (
-                      <Cloud className="h-3.5 w-3.5 text-dynamic-accent" />
                     ) : (
-                      <Cloud className="h-3.5 w-3.5 text-[#8E8E93]" />
+                      <Cloud className="h-3.5 w-3.5 text-dynamic-accent" />
                     )}
-                  </div>
+                  </button>
 
                   <div
                     title={user?.fullName}
@@ -448,7 +476,7 @@ export function AppShell() {
 
                   <button
                     type="button"
-                    onClick={signOut}
+                    onClick={handleRequestSignOut}
                     aria-label={t('nav.signOut')}
                     className="group relative flex h-11 w-11 mx-auto items-center justify-center rounded-2xl text-[#B8B8BE] hover:bg-coral/15 hover:text-coral transition-all active:scale-95"
                   >
@@ -478,36 +506,58 @@ export function AppShell() {
                     )}
                   </button>
 
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isFreeLocalOnly || syncStatus === 'local_only') {
+                        openUpgradeModal(t('billing.limit.cloudSync'));
+                      }
+                    }}
+                    title={
+                      isFreeLocalOnly || syncStatus === 'local_only'
+                        ? t('sync.localOnlyTooltip')
+                        : undefined
+                    }
+                    className={`w-full flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-1.5 text-xs ${
+                      isFreeLocalOnly || syncStatus === 'local_only'
+                        ? 'hover:border-dynamic-accent/40 cursor-pointer transition-colors'
+                        : 'cursor-default'
+                    }`}
+                  >
                     <span className="inline-flex items-center gap-1.5 text-[#B8B8BE]">
-                      {syncStatus === 'syncing' ? (
+                      {isFreeLocalOnly || syncStatus === 'local_only' ? (
+                        <Lock className="h-3.5 w-3.5 text-[#B8B8BE] shrink-0" />
+                      ) : syncStatus === 'syncing' ? (
                         <RefreshCw className="h-3.5 w-3.5 text-dynamic-accent animate-spin shrink-0" />
                       ) : syncStatus === 'offline' ? (
                         <CloudOff className="h-3.5 w-3.5 text-coral shrink-0" />
-                      ) : syncStatus === 'synced' ? (
-                        <Cloud className="h-3.5 w-3.5 text-dynamic-accent shrink-0" />
                       ) : (
-                        <Cloud className="h-3.5 w-3.5 text-[#8E8E93] shrink-0" />
+                        <Cloud className="h-3.5 w-3.5 text-dynamic-accent shrink-0" />
                       )}
                       <span
                         className={
-                          syncStatus === 'offline'
-                            ? 'text-coral font-medium'
-                            : syncStatus === 'synced' || syncStatus === 'syncing'
-                              ? 'text-white/90 font-medium'
-                              : 'text-[#8E8E93]'
+                          isFreeLocalOnly || syncStatus === 'local_only'
+                            ? 'text-[#B8B8BE] font-medium'
+                            : syncStatus === 'offline'
+                              ? 'text-coral font-medium'
+                              : 'text-white/90 font-medium'
                         }
                       >
-                        {syncStatus === 'synced'
-                          ? t('sync.synced')
-                          : syncStatus === 'syncing'
-                            ? t('sync.syncing')
-                            : syncStatus === 'offline'
-                              ? t('sync.offline')
-                              : t('sync.localOnly')}
+                        {isFreeLocalOnly || syncStatus === 'local_only'
+                          ? t('sync.localOnly')
+                          : syncStatus === 'synced'
+                            ? t('sync.synced')
+                            : syncStatus === 'syncing'
+                              ? t('sync.syncing')
+                              : t('sync.offline')}
                       </span>
                     </span>
-                  </div>
+                    {(isFreeLocalOnly || syncStatus === 'local_only') && (
+                      <span className="text-[10px] font-semibold text-dynamic-accent">
+                        {t('billing.upgradeShort')}
+                      </span>
+                    )}
+                  </button>
 
                   <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-black/25 p-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -536,7 +586,7 @@ export function AppShell() {
                     </button>
                     <button
                       type="button"
-                      onClick={signOut}
+                      onClick={handleRequestSignOut}
                       aria-label={t('nav.signOut')}
                       title={t('nav.signOut')}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#B8B8BE] hover:bg-coral/15 hover:text-coral transition-all active:scale-95"
@@ -987,7 +1037,7 @@ export function AppShell() {
                       type="button"
                       onClick={() => {
                         setMobileMoreOpen(false);
-                        signOut();
+                        handleRequestSignOut();
                       }}
                       className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-coral/25 bg-coral/10 px-4 py-3 text-[15px] font-medium text-coral transition-all active:scale-[0.98]"
                     >
@@ -1009,7 +1059,98 @@ export function AppShell() {
           onDismiss={() => setAutoBillingResult(null)}
         />
 
-        <UpgradeModal />
+        {/* Free Plan Auto-Backup Before Logout Confirmation Modal */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <AnimatePresence>
+              {freeLogoutModalOpen && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => setFreeLogoutModalOpen(false)}
+                  className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md"
+                >
+                  <motion.div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="free-logout-title"
+                    initial={{ opacity: 0, scale: 0.96, y: 24 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, y: 24 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="glass-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 pt-3 sm:p-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-7 space-y-5"
+                  >
+                    <div className="sm:hidden mx-auto h-1.5 w-10 rounded-full bg-white/20" />
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-400/10">
+                          <AlertTriangle className="h-5 w-5 text-amber-300" />
+                        </div>
+                        <div>
+                          <h3
+                            id="free-logout-title"
+                            className="font-display text-lg font-semibold text-white"
+                          >
+                            {t('auth.freeLogoutTitle')}
+                          </h3>
+                          <p className="mt-1.5 text-sm leading-relaxed text-[#B8B8BE]">
+                            {t('auth.freeLogoutBody')}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFreeLogoutModalOpen(false)}
+                        aria-label="Close"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white transition-colors"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleBackupAndSignOut}
+                        style={{
+                          backgroundColor: 'var(--accent-color)',
+                          color: 'var(--accent-foreground, #1A1A1C)',
+                        }}
+                        className="bg-dynamic-accent min-h-[44px] w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
+                      >
+                        <Download className="h-4 w-4 shrink-0" />
+                        <span>{t('auth.freeLogoutConfirmBtn')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFreeLogoutModalOpen(false);
+                          openUpgradeModal(t('billing.limit.cloudSync'));
+                        }}
+                        className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 rounded-xl border border-dynamic-accent/40 bg-dynamic-accent-subtle px-4 py-2.5 text-sm font-semibold text-dynamic-accent hover:opacity-90 active:scale-[0.98] transition-all"
+                      >
+                        <Crown className="h-4 w-4 shrink-0" />
+                        <span>{t('auth.freeLogoutUpgradeBtn')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setFreeLogoutModalOpen(false)}
+                        className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-all"
+                      >
+                        {t('settings.cancel')}
+                      </button>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
       </div>
     </MotionConfig>
   );

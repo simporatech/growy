@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut, Monitor, ShieldAlert, Smartphone, Tablet } from 'lucide-react';
+import { AlertTriangle, Crown, LogOut, Monitor, ShieldAlert, Smartphone, Tablet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -34,10 +34,24 @@ export function DeviceLimitModal() {
     autoDismissDeviceLimit,
     cancelDeviceLimit,
   } = useAuth();
-  const { isLoading: isLoadingSubscription, limits } = useSubscription();
-  const { t } = useLanguage();
+  const {
+    tier,
+    status,
+    isLifetime,
+    isLoading: isLoadingSubscription,
+    limits,
+    openUpgradeModal,
+  } = useSubscription();
+  const { locale, t } = useLanguage();
   const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
   const [canceling, setCanceling] = useState(false);
+  const [ackChecked, setAckChecked] = useState(false);
+  const [confirmKeyword, setConfirmKeyword] = useState('');
+
+  useEffect(() => {
+    setAckChecked(false);
+    setConfirmKeyword('');
+  }, [deviceLimitState]);
 
   useEffect(() => {
     if (!deviceLimitState || isLoadingSubscription) return;
@@ -52,6 +66,12 @@ export function DeviceLimitModal() {
     Boolean(deviceLimitState) &&
     !isLoadingSubscription &&
     Boolean(deviceLimitState && deviceLimitState.sessions.length >= limits.maxDevices);
+
+  const isFreePlan = tier === 'free' && status !== 'trialing' && !isLifetime;
+  const requiredKeyword = locale === 'es' ? 'CONFIRMAR' : 'CONFIRM';
+  const frictionSatisfied =
+    !isFreePlan ||
+    (ackChecked && confirmKeyword.trim().toUpperCase() === requiredKeyword);
 
   return createPortal(
     <AnimatePresence>
@@ -88,17 +108,73 @@ export function DeviceLimitModal() {
                       {t('devices.limitTitle')}
                     </h2>
                     <span className="rounded-full border border-coral/35 bg-coral/15 px-2.5 py-0.5 text-xs font-semibold text-coral tabular-nums">
-                      {deviceLimitState.sessions.length} / {deviceLimitState.maxDevices}
+                      {deviceLimitState.sessions.length} / {limits.maxDevices}
                     </span>
+                    {isFreePlan && (
+                      <span className="rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                        {t('devices.freeDataLossBadge')}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-sm text-[#B8B8BE] leading-relaxed">
-                    {t('devices.limitSubtitle').replace('{n}', String(deviceLimitState.maxDevices))}
+                    {t('devices.limitSubtitle').replace('{n}', String(limits.maxDevices))}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-4 space-y-2.5">
+            <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-4 space-y-3">
+              {isFreePlan && (
+                <div className="rounded-2xl border border-coral/35 bg-coral/10 p-4 space-y-3 text-xs leading-relaxed">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="h-5 w-5 text-coral shrink-0 mt-0.5" />
+                    <div className="space-y-1.5 text-white/95">
+                      <p className="font-semibold text-coral">
+                        {t('devices.freeWarningTitle')}
+                      </p>
+                      <p>
+                        {t('devices.freeWarningBody').replace(
+                          '{device}',
+                          deviceLimitState.sessions[0]
+                            ? `${deviceLimitState.sessions[0].os} · ${deviceLimitState.sessions[0].browser}`
+                            : 'other device'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={ackChecked}
+                      onChange={(e) => setAckChecked(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-white/25 bg-black/40 accent-[#97f2cc] shrink-0"
+                    />
+                    <span className="text-white/90 font-medium">
+                      {t('devices.freeAckCheckbox')}
+                    </span>
+                  </label>
+
+                  <div>
+                    <label
+                      htmlFor="device-limit-confirm-input"
+                      className="block text-[11px] font-medium text-[#B8B8BE] mb-1"
+                    >
+                      {t('devices.freeConfirmPrompt').replace('{keyword}', requiredKeyword)}
+                    </label>
+                    <input
+                      id="device-limit-confirm-input"
+                      type="text"
+                      value={confirmKeyword}
+                      onChange={(e) => setConfirmKeyword(e.target.value)}
+                      placeholder={requiredKeyword}
+                      autoComplete="off"
+                      className="focus-dynamic-accent w-full rounded-xl bg-black/35 border border-white/[0.12] px-3 py-2 text-base sm:text-xs font-mono uppercase text-white placeholder:text-white/25 outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
               {deviceLimitState.sessions.map((session) => {
                 const isBusy = busyDeviceId === session.device_id;
                 return (
@@ -122,7 +198,7 @@ export function DeviceLimitModal() {
 
                     <button
                       type="button"
-                      disabled={Boolean(busyDeviceId) || canceling}
+                      disabled={Boolean(busyDeviceId) || canceling || !frictionSatisfied}
                       onClick={async () => {
                         setBusyDeviceId(session.device_id);
                         try {
@@ -131,7 +207,7 @@ export function DeviceLimitModal() {
                           setBusyDeviceId(null);
                         }
                       }}
-                      className="h-10 shrink-0 rounded-xl border border-coral/30 bg-coral/10 px-3 text-xs font-semibold text-coral hover:bg-coral/20 active:scale-95 transition-all disabled:opacity-40"
+                      className="min-h-[44px] sm:min-h-[40px] shrink-0 rounded-xl border border-coral/30 bg-coral/10 px-3.5 text-xs font-semibold text-coral hover:bg-coral/20 active:scale-95 transition-all disabled:opacity-35 disabled:pointer-events-none"
                     >
                       {isBusy ? t('devices.signingOut') : t('devices.signOutDevice')}
                     </button>
@@ -140,7 +216,21 @@ export function DeviceLimitModal() {
               })}
             </div>
 
-            <div className="shrink-0 px-6 py-4 border-t border-white/[0.08] flex justify-end">
+            <div className="shrink-0 px-6 py-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              {isFreePlan && (
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal(t('billing.limit.cloudSync'))}
+                  style={{
+                    backgroundColor: 'var(--accent-color)',
+                    color: 'var(--accent-foreground, #1A1A1C)',
+                  }}
+                  className="bg-dynamic-accent min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
+                >
+                  <Crown className="h-4 w-4 shrink-0" />
+                  <span>{t('devices.freeUpgradeCta')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={Boolean(busyDeviceId) || canceling}
@@ -152,7 +242,7 @@ export function DeviceLimitModal() {
                     setCanceling(false);
                   }
                 }}
-                className="h-11 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-[#E5E5EA] hover:bg-white/[0.08] active:scale-[0.98] transition-all disabled:opacity-40"
+                className="min-h-[44px] w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-[#E5E5EA] hover:bg-white/[0.08] active:scale-[0.98] transition-all disabled:opacity-40"
               >
                 <LogOut className="h-4 w-4" />
                 <span>{t('nav.signOut')}</span>

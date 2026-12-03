@@ -110,7 +110,7 @@ export function UpgradeModal() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={closeUpgradeModal}
-          className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md"
+          className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md"
         >
           <motion.div
             role="dialog"

@@ -8,6 +8,7 @@ import {
 } from '../utils/cloudSync';
 import {
   UserDeviceSession,
+  fetchEffectivePlanEntitlement,
   fetchUserSessions,
   getOrCreateDeviceId,
   registerOrTouchDeviceSession,
@@ -86,6 +87,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   isLoading: boolean;
   syncStatus: CloudSyncStatus;
+  setCloudSyncAllowed: (allowed: boolean) => void;
   signIn: (email: string, pin: string) => Promise<void>;
   createAccount: (input: CreateAccountInput) => Promise<void>;
   verifySignupOtp: (email: string, token: string) => Promise<void>;
@@ -311,6 +313,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dirtyRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
   const deviceCheckInFlightRef = useRef(false);
+  const cloudSyncAllowedRef = useRef<boolean>(false);
 
   latestUserRef.current = user;
 
@@ -345,6 +348,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const flushCloudSync = useCallback(async (profileOverride?: UserProfile | null) => {
     const target = profileOverride ?? latestUserRef.current;
     if (!isSupabaseConfigured || !supabase || !target) return;
+    if (!cloudSyncAllowedRef.current) {
+      dirtyRef.current = false;
+      setSyncStatus('local_only');
+      return;
+    }
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
@@ -363,8 +371,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const runCloudReconcile = useCallback(async (localProfile: UserProfile) => {
     if (!isSupabaseConfigured || !supabase) return;
-    setSyncStatus('syncing');
     try {
+      const ent = await fetchEffectivePlanEntitlement(localProfile.id);
+      cloudSyncAllowedRef.current = ent.cloudSyncAllowed;
+      if (!ent.cloudSyncAllowed) {
+        dirtyRef.current = false;
+        setSyncStatus('local_only');
+        return;
+      }
+      setSyncStatus('syncing');
       const valid = await enforceRemoteSessionValidity(localProfile.id);
       if (!valid) return;
       const res = await reconcileCloudAndLocal(localProfile);
@@ -546,6 +561,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (skipNextPushRef.current) {
       skipNextPushRef.current = false;
+      return;
+    }
+
+    if (!cloudSyncAllowedRef.current) {
+      dirtyRef.current = false;
+      setSyncStatus('local_only');
       return;
     }
 
@@ -1455,7 +1476,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           writeUserRecord({ ...existing, data: nextData });
         }
-        if (isSupabaseConfigured && supabase) {
+        if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
           void Promise.resolve(
             supabase.from('deferred_plans').upsert({
               id: plan.id,
@@ -1497,7 +1518,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           writeUserRecord({ ...existing, data: nextData });
         }
-        if (isSupabaseConfigured && supabase) {
+        if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
           void Promise.resolve(
             supabase.from('deferred_plans').upsert({
               id: plan.id,
@@ -1539,7 +1560,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (existing) {
         writeUserRecord({ ...existing, data: nextData });
       }
-      if (isSupabaseConfigured && supabase) {
+      if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
         void Promise.resolve(
           supabase.from('deferred_plans').delete().eq('id', planId).eq('user_id', prev.id)
         ).catch(() => {});
@@ -1818,6 +1839,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDeviceLimitState(null);
   }, [flushCloudSync, activeDeviceId]);
 
+  const setCloudSyncAllowed = useCallback(
+    (allowed: boolean) => {
+      const wasAllowed = cloudSyncAllowedRef.current;
+      cloudSyncAllowedRef.current = allowed;
+      if (!allowed) {
+        dirtyRef.current = false;
+        setSyncStatus('local_only');
+      } else if (!wasAllowed && latestUserRef.current) {
+        void flushCloudSync(latestUserRef.current);
+      }
+    },
+    [flushCloudSync]
+  );
+
   const clearRemoteRevokedNotice = useCallback(() => {
     setRemoteRevokedNotice(false);
   }, []);
@@ -1921,6 +1956,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         syncStatus,
+        setCloudSyncAllowed,
         signIn,
         createAccount,
         verifySignupOtp,
