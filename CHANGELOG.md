@@ -3,6 +3,8 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Free Plan Auto-Download Backup & Full Browser Wipe on Sign-Out (`AuthContext.tsx`, `AppShell.tsx`):**
+  - Updated `signOut` and `handleRemoteRevocation` for Free (`!cloudSyncAllowed`) accounts to automatically download `growy-backup-YYYY-MM-DD.json` to `Downloads` (when local financial records exist), wait `150ms` (with deferred `URL.revokeObjectURL`) so the download reliably initiates, and then completely purge `localStorage`, `sessionStorage`, and `IndexedDB` via `wipeBrowserLocalData()` so zero sensitive data or auth tokens remain on the device.
 - **Free Plan Strictly Local-Only & 1-Device Architecture (`plans.ts`, `deviceSession.ts`, `AuthContext.tsx`, `SubscriptionContext.tsx`, `AppShell.tsx`, `DeviceLimitModal.tsx`, `OverviewView.tsx`):**
   - Reverted Free plan `maxDevices` from `2` back to `1` and disabled all financial data push/pull sync (`user_vaults`, `deferred_plans`) when `effectiveTier === 'free'` (keeping auth, `user_subscriptions` lookup, and device session guard active, while retaining the `isLoadingSubscription` race-condition fix).
   - Updated sidebar sync status pill to display clickable `Local Only` (`Solo local`) with upgrade tooltip/modal on Free plan.

@@ -325,7 +325,45 @@ function downloadBackupJsonForUser(profile: UserProfile): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function wipeBrowserLocalData(): Promise<void> {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.clear();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.clear();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+      const dbs = await indexedDB.databases();
+      await Promise.all(
+        dbs
+          .map((db) => db.name)
+          .filter((name): name is string => Boolean(name))
+          .map(
+            (name) =>
+              new Promise<void>((resolve) => {
+                const req = indexedDB.deleteDatabase(name);
+                req.onsuccess = () => resolve();
+                req.onerror = () => resolve();
+                req.onblocked = () => resolve();
+              })
+          )
+      );
+    }
+  } catch {
+    // ignore IndexedDB errors
+  }
 }
 
 function hasLocalFinancialRecords(profile: UserProfile | null): boolean {
@@ -373,9 +411,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    if (!cloudSyncAllowedRef.current && hasLocalFinancialRecords(latestUserRef.current)) {
+    const isFreeLocal = !cloudSyncAllowedRef.current;
+    if (isFreeLocal && hasLocalFinancialRecords(latestUserRef.current)) {
       try {
         downloadBackupJsonForUser(latestUserRef.current!);
+        await new Promise((r) => window.setTimeout(r, 150));
       } catch {
         // Best-effort auto-backup on remote revocation
       }
@@ -387,6 +427,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRemoteRevokedNotice(true);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut({ scope: 'local' });
+    }
+    if (isFreeLocal) {
+      await wipeBrowserLocalData();
     }
   }, []);
 
@@ -755,7 +798,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('auth.errorWrongPassword');
       }
 
-        localStorage.setItem(SESSION_KEY, record.id);
+      localStorage.setItem(SESSION_KEY, record.id);
       setUser(toPublicProfile(record));
     },
     [ensureLocalRecordForCloudUser, runCloudReconcile]
@@ -896,7 +939,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     recoveryPendingRef.current = false;
     setIsPasswordRecovery(false);
     if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut().catch(() => {});
+      await supabase.auth.signOut().catch(() => { });
     }
   }, []);
 
@@ -1021,9 +1064,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? partialPrefs.viewFilters === undefined
             ? undefined
             : {
-                ...prev.preferences.viewFilters,
-                ...partialPrefs.viewFilters,
-              }
+              ...prev.preferences.viewFilters,
+              ...partialPrefs.viewFilters,
+            }
           : prev.preferences.viewFilters;
 
       const nextPreferences: UserPreferences = {
@@ -1068,10 +1111,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
         const nextData: UserFinancialData = converted.changed
           ? {
-              ...prev.data,
-              accounts: converted.accounts,
-              transactions: converted.transactions,
-            }
+            ...prev.data,
+            accounts: converted.accounts,
+            transactions: converted.transactions,
+          }
           : prev.data;
 
         const updatedProfile: UserProfile = {
@@ -1397,13 +1440,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
       const createdTx: Transaction | null = disbursementTx
         ? {
-            ...disbursementTx,
-            id: crypto.randomUUID(),
-            loanId: newLoan.id,
-            loanEntryKind: 'disbursement',
-            excludeFromCashFlow: true,
-            createdAt: new Date().toISOString(),
-          }
+          ...disbursementTx,
+          id: crypto.randomUUID(),
+          loanId: newLoan.id,
+          loanEntryKind: 'disbursement',
+          excludeFromCashFlow: true,
+          createdAt: new Date().toISOString(),
+        }
         : null;
 
       setUser((prev) => {
@@ -1500,8 +1543,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         const nextSubscriptions = isLoanNowSettled
           ? (prev.data.subscriptions ?? []).map((sub) =>
-              sub.linkedLoanId === loanId && sub.isActive ? { ...sub, isActive: false } : sub
-            )
+            sub.linkedLoanId === loanId && sub.isActive ? { ...sub, isActive: false } : sub
+          )
           : prev.data.subscriptions ?? [];
         const nextData: UserFinancialData = {
           ...prev.data,
@@ -1551,7 +1594,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               start_date: plan.startDate,
               created_at: plan.createdAt,
             })
-          ).catch(() => {});
+          ).catch(() => { });
         }
         return updatedProfile;
       });
@@ -1593,7 +1636,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               start_date: plan.startDate,
               created_at: plan.createdAt,
             })
-          ).catch(() => {});
+          ).catch(() => { });
         }
         return updatedProfile;
       });
@@ -1621,7 +1664,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
         void Promise.resolve(
           supabase.from('deferred_plans').delete().eq('id', planId).eq('user_id', prev.id)
-        ).catch(() => {});
+        ).catch(() => { });
       }
       return updatedProfile;
     });
@@ -1768,34 +1811,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const nextPreferences: UserPreferences = prefsCandidate
           ? {
-              accentColor:
-                typeof prefsCandidate.accentColor === 'string' && prefsCandidate.accentColor
-                  ? prefsCandidate.accentColor
-                  : existing.preferences.accentColor,
-              currency:
-                typeof prefsCandidate.currency === 'string' && prefsCandidate.currency
-                  ? prefsCandidate.currency
-                  : existing.preferences.currency,
-              language: prefsCandidate.language === 'es' ? 'es' : prefsCandidate.language === 'en' ? 'en' : existing.preferences.language,
-              timezone:
-                typeof prefsCandidate.timezone === 'string' && prefsCandidate.timezone
-                  ? prefsCandidate.timezone
-                  : existing.preferences.timezone,
-              sidebarCollapsed:
-                typeof prefsCandidate.sidebarCollapsed === 'boolean'
-                  ? prefsCandidate.sidebarCollapsed
-                  : existing.preferences.sidebarCollapsed,
-              accountsSortBy: normalizeSortOption(
-                prefsCandidate.accountsSortBy ?? existing.preferences.accountsSortBy
-              ),
-              accountsSortDirection: normalizeSortDirection(
-                prefsCandidate.accountsSortDirection ?? existing.preferences.accountsSortDirection
-              ),
-              viewFilters:
-                prefsCandidate.viewFilters && typeof prefsCandidate.viewFilters === 'object'
-                  ? prefsCandidate.viewFilters
-                  : undefined,
-            }
+            accentColor:
+              typeof prefsCandidate.accentColor === 'string' && prefsCandidate.accentColor
+                ? prefsCandidate.accentColor
+                : existing.preferences.accentColor,
+            currency:
+              typeof prefsCandidate.currency === 'string' && prefsCandidate.currency
+                ? prefsCandidate.currency
+                : existing.preferences.currency,
+            language: prefsCandidate.language === 'es' ? 'es' : prefsCandidate.language === 'en' ? 'en' : existing.preferences.language,
+            timezone:
+              typeof prefsCandidate.timezone === 'string' && prefsCandidate.timezone
+                ? prefsCandidate.timezone
+                : existing.preferences.timezone,
+            sidebarCollapsed:
+              typeof prefsCandidate.sidebarCollapsed === 'boolean'
+                ? prefsCandidate.sidebarCollapsed
+                : existing.preferences.sidebarCollapsed,
+            accountsSortBy: normalizeSortOption(
+              prefsCandidate.accountsSortBy ?? existing.preferences.accountsSortBy
+            ),
+            accountsSortDirection: normalizeSortDirection(
+              prefsCandidate.accountsSortDirection ?? existing.preferences.accountsSortDirection
+            ),
+            viewFilters:
+              prefsCandidate.viewFilters && typeof prefsCandidate.viewFilters === 'object'
+                ? prefsCandidate.viewFilters
+                : undefined,
+          }
           : existing.preferences;
 
         const updatedRecord: StoredUserRecord = {
@@ -1847,21 +1890,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const signOut = useCallback(() => {
-    const currentUserId = latestUserRef.current?.id;
-    if (dirtyRef.current) {
-      void flushCloudSync();
-    }
-    if (isSupabaseConfigured && supabase) {
-      if (currentUserId) {
-        void revokeDeviceSession(currentUserId, activeDeviceId).finally(() => {
-          void supabase?.auth.signOut({ scope: 'local' });
-        });
-      } else {
-        void supabase.auth.signOut({ scope: 'local' });
+  const signOut = useCallback(async () => {
+    const currentProfile = latestUserRef.current;
+    const currentUserId = currentProfile?.id;
+    const isFreeLocal = !cloudSyncAllowedRef.current;
+
+    if (isFreeLocal && hasLocalFinancialRecords(currentProfile)) {
+      try {
+        downloadBackupJsonForUser(currentProfile!);
+        await new Promise((r) => window.setTimeout(r, 150));
+      } catch {
+        // Best-effort auto-backup on sign-out
       }
     }
+
+    if (!isFreeLocal && dirtyRef.current) {
+      void flushCloudSync();
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        if (currentUserId) {
+          await revokeDeviceSession(currentUserId, activeDeviceId);
+        }
+      } finally {
+        await supabase.auth.signOut({ scope: 'local' });
+      }
+    }
+
     localStorage.removeItem(SESSION_KEY);
+    if (isFreeLocal) {
+      await wipeBrowserLocalData();
+    }
     setUser(null);
     setDeviceLimitState(null);
   }, [flushCloudSync, activeDeviceId]);

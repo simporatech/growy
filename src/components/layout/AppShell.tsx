@@ -146,7 +146,7 @@ function SidebarTooltip({ label, show }: { label: string; show: boolean }) {
 }
 
 export function AppShell() {
-  const { user, syncStatus, signOut, exportUserBackup, updateUserPreferences, applyAutoBilling } =
+  const { user, syncStatus, signOut, updateUserPreferences, applyAutoBilling } =
     useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const {
@@ -180,11 +180,8 @@ export function AppShell() {
   };
 
   const handleBackupAndSignOut = () => {
-    exportUserBackup();
     setFreeLogoutModalOpen(false);
-    window.setTimeout(() => {
-      signOut();
-    }, 250);
+    signOut();
   };
 
   const handleNavigateToLoan = useCallback((loanId: string) => {
