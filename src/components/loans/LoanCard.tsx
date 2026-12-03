@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Calendar, CheckCircle2, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { Loan } from '../../types/finance';
+import { BudgetCategory, Loan } from '../../types/finance';
 import { formatCurrencyAmount } from '../../utils/accountMetrics';
 import {
   getDaysUntilLoanDue,
@@ -15,6 +15,7 @@ import { CategoryIconBadge } from '../budgets/CategoryIconBadge';
 
 interface LoanCardProps {
   loan: Loan;
+  category?: BudgetCategory;
   globalCurrency: string;
   timezone?: string;
   isHighlighted?: boolean;
@@ -28,6 +29,7 @@ interface LoanCardProps {
 
 export function LoanCard({
   loan,
+  category,
   globalCurrency,
   timezone,
   isHighlighted = false,
@@ -83,6 +85,9 @@ export function LoanCard({
       ? 'border-coral/30 bg-coral/10 text-coral'
       : 'border-dynamic-accent bg-dynamic-accent-soft text-dynamic-accent';
 
+  const displayIconId = category?.iconId ?? loan.iconId;
+  const displayColor = category?.color ?? loan.color;
+
   return (
     <motion.article
       id={`loan-card-${loan.id}`}
@@ -95,13 +100,13 @@ export function LoanCard({
         isHighlighted ? 'ring-2 ring-[var(--accent-color)] ring-offset-2 ring-offset-[#1A1A1C]' : ''
       }`}
       style={{
-        backgroundImage: `radial-gradient(circle at 100% 0%, ${loan.color}18, transparent 58%)`,
+        backgroundImage: `radial-gradient(circle at 100% 0%, ${displayColor}18, transparent 58%)`,
       }}
     >
       {/* Header Row */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
-          <CategoryIconBadge iconId={loan.iconId} color={loan.color} size="lg" />
+          <CategoryIconBadge iconId={displayIconId} color={displayColor} size="lg" />
           <div className="min-w-0">
             <h3 className="font-display text-lg font-bold text-white truncate">{loan.title}</h3>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -110,6 +115,11 @@ export function LoanCard({
               >
                 {t(`loans.direction.${loan.direction}` as const)}
               </span>
+              {category && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-white/85">
+                  {category.name}
+                </span>
+              )}
               {loan.counterparty && (
                 <span className="truncate text-[13px] text-[#B8B8BE]">
                   · {loan.counterparty}

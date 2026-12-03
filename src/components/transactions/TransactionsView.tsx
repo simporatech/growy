@@ -856,7 +856,7 @@ export function TransactionsView({
                     const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
                     const converted = convertToGlobal(tx.amount, src?.currency ?? 'USD');
                     const canDeferTx =
-                      tx.type === 'expense' &&
+                      (tx.type === 'expense' || tx.type === 'income') &&
                       !tx.deferredPlanId &&
                       !tx.loanId &&
                       !(src && isDeferredSystemAccount(src));

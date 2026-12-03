@@ -261,23 +261,24 @@ export interface ConvertExpenseToDeferredInput {
 }
 
 /**
- * Atomically converts a standalone Expense transaction into a DeferredPlan,
- * replacing the original expense with a day-of-payment Deferred Initial Transfer
- * (Source Account -> Deferred Balance System) and N child installments starting
- * on `installmentStartDate`.
+ * Atomically converts a standalone Expense or Income transaction into a DeferredPlan,
+ * replacing the original transaction with day-of-payment Deferred Initial entry/entries
+ * (preserving real Source Account balance) and N child installments starting on
+ * `installmentStartDate`.
  */
 export function convertExpenseToDeferredBundle(input: ConvertExpenseToDeferredInput): {
   plan: DeferredPlan;
   transactions: Transaction[];
 } {
   const { originalTx } = input;
+  const kind: 'expense' | 'income' = originalTx.type === 'income' ? 'income' : 'expense';
   const nowIso = new Date().toISOString();
   const todayStr = getTodayLocalDateString(input.timeZone);
   const totalAmount = Number(originalTx.amount) || 0;
 
   const plan: DeferredPlan = {
     id: input.planId,
-    kind: 'expense',
+    kind,
     name: input.planName.trim(),
     totalAmount,
     currency: input.accountCurrency,
@@ -312,8 +313,10 @@ export function convertExpenseToDeferredBundle(input: ConvertExpenseToDeferredIn
     input.customDays
   );
 
-  const transactions: Transaction[] = [
-    {
+  const transactions: Transaction[] = [];
+
+  if (kind === 'expense') {
+    transactions.push({
       id: `${plan.id}_init`,
       type: 'transfer',
       date: originalTx.date,
@@ -327,8 +330,37 @@ export function convertExpenseToDeferredBundle(input: ConvertExpenseToDeferredIn
       status: 'applied',
       description: input.planName.trim(),
       createdAt: originalTx.createdAt || nowIso,
-    },
-  ];
+    });
+  } else {
+    // 1a. Keep original cash inflow in real Source Account (excluded from day-1 earned income)
+    transactions.push({
+      id: `${plan.id}_init_cash`,
+      type: 'income',
+      date: originalTx.date,
+      accountId: originalTx.accountId,
+      amount: totalAmount,
+      deferredPlanId: plan.id,
+      isDeferredInitial: true,
+      excludeFromCashFlow: true,
+      status: 'applied',
+      description: input.planName.trim(),
+      createdAt: originalTx.createdAt || nowIso,
+    });
+    // 1b. Matching deferred liability in Deferred Balance (System)
+    transactions.push({
+      id: `${plan.id}_init_sys`,
+      type: 'expense',
+      date: originalTx.date,
+      accountId: input.systemAccountId,
+      amount: totalInSystem,
+      deferredPlanId: plan.id,
+      isDeferredInitial: true,
+      excludeFromCashFlow: true,
+      status: 'applied',
+      description: input.planName.trim(),
+      createdAt: originalTx.createdAt || nowIso,
+    });
+  }
 
   for (let i = 0; i < input.installmentCount; i++) {
     const amt = installmentAmounts[i];
@@ -339,7 +371,7 @@ export function convertExpenseToDeferredBundle(input: ConvertExpenseToDeferredIn
     );
     transactions.push({
       id: `${plan.id}_inst_${i + 1}`,
-      type: 'expense',
+      type: kind,
       date,
       accountId: input.systemAccountId,
       amount: amt,

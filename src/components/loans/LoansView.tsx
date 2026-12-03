@@ -150,7 +150,7 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
     savedFilters?.statusFilter ?? 'all'
   );
   const [currencyFilter, setCurrencyFilter] = useState(savedFilters?.currencyFilter ?? 'all');
-  const [sortBy, setSortBy] = useState<LoansSortOption>(savedFilters?.sortBy ?? 'name');
+  const [sortBy, setSortBy] = useState<LoansSortOption>(savedFilters?.sortBy ?? 'dueDate');
   const [sortDirection, setSortDirection] = useState<SortDirection>(
     savedFilters?.sortDirection ?? 'asc'
   );
@@ -268,6 +268,12 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
         return compareAlpha(a.title, b.title) * dir;
       }
       if (sortBy === 'dueDate') {
+        const aSettled = isLoanSettled(a) ? 1 : 0;
+        const bSettled = isLoanSettled(b) ? 1 : 0;
+        if (aSettled !== bSettled) return aSettled - bSettled;
+        const aHasDue = Boolean(a.dueDate);
+        const bHasDue = Boolean(b.dueDate);
+        if (aHasDue !== bHasDue) return aHasDue ? -1 : 1;
         return a.dueDate.localeCompare(b.dueDate) * dir;
       }
       if (sortBy === 'startDate') {
@@ -705,10 +711,15 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <AnimatePresence mode="popLayout">
-            {filteredAndSorted.map((loan) => (
+            {filteredAndSorted.map((loan) => {
+              const cat = loan.categoryId
+                ? (user?.data.budgets ?? []).find((c) => c.id === loan.categoryId)
+                : undefined;
+              return (
               <LoanCard
                 key={loan.id}
                 loan={loan}
+                category={cat}
                 globalCurrency={globalCurrency}
                 timezone={timezone}
                 isHighlighted={highlightedLoanId === loan.id}
@@ -729,7 +740,8 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
                 }}
                 onDelete={(item) => setDeletingLoan(item)}
               />
-            ))}
+              );
+            })}
           </AnimatePresence>
         </div>
       )}

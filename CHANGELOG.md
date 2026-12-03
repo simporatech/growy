@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Deferred Income Conversion, Centered Color Picker & Loans UX Polish (`deferredMetrics.ts`, `ConvertToDeferredModal.tsx`, `GlassColorPicker.tsx`, `LoansView.tsx`, `LoanCard.tsx`):**
+  - Extended `Convert to Deferred` (`Diferir movimiento`) to support both standalone `Expense` and `Income` transactions (keeping real `Source Account` cash intact for income via `isDeferredInitial: true` + liability in `Deferred Balance (System)` and `N` child income installments).
+  - Centered `GlassColorPicker` in the viewport via `createPortal` with backdrop overlay (`z-[140]`), body scroll lock, Escape/backdrop dismiss, and `44px` tap targets.
+  - Updated `LoansView.tsx` default sort from `name` to `dueDate` ascending (soonest due date first, placing settled or undated loans after active upcoming ones) and updated `LoanCard.tsx` to display the assigned Category's icon, color, and badge directly.
 - **Convert Existing Expense to Deferred Plan (`ConvertToDeferredModal.tsx`, `TransactionsView.tsx`, `TransactionRow.tsx`, `deferredMetrics.ts`, `AuthContext.tsx`):**
   - Added `"Defer Expense"` / `"Diferir gasto"` action on eligible standalone `Expense` transactions in `TransactionsView` (strictly excluded from `Income`, `Transfers`, `Loans`, system accounts, and existing deferred items), gated by the active subscription tier's `maxDeferred` quota.
   - Built `ConvertToDeferredModal.tsx` with locked original expense summary, configurable installment count (`N`), frequency (`Monthly`, `Bi-weekly`, `Weekly`, `Quarterly`, `Custom days`), 1st installment start date, exact cent-remainder live preview, and an explicit **Irreversible Action Confirmation** step before executing.

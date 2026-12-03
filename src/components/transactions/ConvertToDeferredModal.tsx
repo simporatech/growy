@@ -78,7 +78,11 @@ export function ConvertToDeferredModal({
     const defaultTitle =
       transaction.description?.trim() ||
       category?.name ||
-      t('transactions.type.expense');
+      t(
+        transaction.type === 'income'
+          ? 'transactions.type.income'
+          : 'transactions.type.expense'
+      );
     setPlanName(defaultTitle);
     setInstallmentCount('6');
     setFrequency('monthly');
@@ -177,7 +181,13 @@ export function ConvertToDeferredModal({
       originalTx: transaction,
       planId: crypto.randomUUID(),
       planName:
-        planName.trim() || category?.name || t('transactions.type.expense'),
+        planName.trim() ||
+        category?.name ||
+        t(
+          transaction.type === 'income'
+            ? 'transactions.type.income'
+            : 'transactions.type.expense'
+        ),
       accountCurrency,
       systemAccountId: systemAccount?.id ?? DEFERRED_SYSTEM_ACCOUNT_ID,
       systemCurrency,
@@ -257,15 +267,25 @@ export function ConvertToDeferredModal({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <CategoryIconBadge
-                    iconId={category?.iconId ?? 'utensils'}
-                    color={category?.color ?? '#A78BFA'}
+                    iconId={
+                      category?.iconId ??
+                      (transaction.type === 'income' ? 'briefcase' : 'utensils')
+                    }
+                    color={
+                      category?.color ??
+                      (transaction.type === 'income' ? '#97f2cc' : '#A78BFA')
+                    }
                     size="sm"
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white truncate">
                       {category?.name ??
                         transaction.description ??
-                        t('transactions.type.expense')}
+                        t(
+                          transaction.type === 'income'
+                            ? 'transactions.type.income'
+                            : 'transactions.type.expense'
+                        )}
                     </p>
                     <p className="text-xs text-[#B8B8BE] truncate">
                       {sourceAccount?.name ?? t('transactions.unknownAccount')} ·{' '}
@@ -274,8 +294,13 @@ export function ConvertToDeferredModal({
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="font-display text-base font-bold text-coral tabular-nums">
-                    -{formatCurrencyAmount(transaction.amount, accountCurrency)}
+                  <p
+                    className={`font-display text-base font-bold tabular-nums ${
+                      transaction.type === 'income' ? 'text-dynamic-accent' : 'text-coral'
+                    }`}
+                  >
+                    {transaction.type === 'income' ? '+' : '-'}
+                    {formatCurrencyAmount(transaction.amount, accountCurrency)}
                   </p>
                   <span className="inline-flex items-center gap-1 text-[11px] text-[#B8B8BE]">
                     <Lock className="h-3 w-3 text-dynamic-accent" />

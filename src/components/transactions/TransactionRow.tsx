@@ -209,15 +209,15 @@ export function TransactionRow({
               <ArrowUpRight className="h-4 w-4" />
             </button>
           )}
-          {transaction.type === 'expense' &&
+          {(transaction.type === 'expense' || transaction.type === 'income') &&
             !transaction.deferredPlanId &&
             !transaction.loanId &&
             onDefer && (
               <button
                 type="button"
                 onClick={onDefer}
-                aria-label={t('deferred.deferExpenseAction')}
-                title={t('deferred.deferExpenseAction')}
+                aria-label={t('deferred.deferTransactionAction')}
+                title={t('deferred.deferTransactionAction')}
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-dynamic-accent/80 hover:bg-dynamic-accent-soft hover:text-dynamic-accent active:scale-95 transition-all"
               >
                 <CalendarClock className="h-4 w-4" />
