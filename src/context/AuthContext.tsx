@@ -412,19 +412,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       debounceTimerRef.current = null;
     }
     const isFreeLocal = !cloudSyncAllowedRef.current;
-    if (isFreeLocal && hasLocalFinancialRecords(latestUserRef.current)) {
-      try {
-        downloadBackupJsonForUser(latestUserRef.current!);
-        await new Promise((r) => window.setTimeout(r, 150));
-      } catch {
-        // Best-effort auto-backup on remote revocation
-      }
-    }
     dirtyRef.current = false;
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
     setDeviceLimitState(null);
-    setRemoteRevokedNotice(true);
+    setRemoteRevokedNotice(false);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut({ scope: 'local' });
     }

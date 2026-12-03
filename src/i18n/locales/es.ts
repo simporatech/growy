@@ -762,8 +762,11 @@ export const es: Record<TranslationKey, string> = {
   'devices.limitTitle': 'Límite de dispositivos alcanzado',
   'devices.limitSubtitle': 'Ya tienes sesión iniciada en {n} dispositivo(s). Cierra sesión en uno para continuar aquí.',
   'devices.freeLimitSubtitle': 'Tu plan Free admite 1 dispositivo con almacenamiento solo local (sin sincronización en la nube).',
-  'devices.freeLocalNote': 'Cerrar sesión en ese dispositivo no transferirá sus datos locales a este.',
   'devices.freeUpgradeShortCta': 'Mejorar para sincronizar',
+  'devices.remoteConfirmTitle': '¿Cerrar sesión en el dispositivo inicial?',
+  'devices.remoteConfirmBody': 'Tu plan Free no sincroniza datos en la nube. La única forma de descargar tu respaldo .json es cerrando sesión directamente desde ese dispositivo.',
+  'devices.remoteConfirmCheckbox': 'Entiendo que si cierro sesión en el dispositivo inicial perderé los datos locales que no haya respaldado.',
+  'devices.remoteConfirmAgree': 'Estoy de acuerdo',
   'devices.remoteSignedOutNotice': 'Se cerró esta sesión desde otro dispositivo.',
 
   // Billing, Plans & Legal

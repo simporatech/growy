@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Two-Step Free Device Limit Confirmation & Clean Remote Revocation (`DeviceLimitModal.tsx`, `AuthContext.tsx`):**
+  - Refined `DeviceLimitModal.tsx` into a two-step modal flow for Free (`1 / 1`) accounts: Modal 1 shows the clean device card + `Upgrade for Cloud Sync` / `Sign Out` footer; clicking `Sign out` on the active device opens Modal 2 explaining that `.json` backups can only be downloaded from that device, requiring the acknowledgment checkbox before enabling `I agree` (`Estoy de acuerdo`).
+  - Updated `handleRemoteRevocation` in `AuthContext.tsx` so when the initial Free device is signed out remotely, it skips background downloads and error banners, wipes `localStorage`/`sessionStorage`/`IndexedDB`, and returns cleanly to the Sign In screen (while manual `Sign Out` continues to auto-download `growy-backup-YYYY-MM-DD.json` first).
 - **Free Plan Auto-Download Backup & Full Browser Wipe on Sign-Out (`AuthContext.tsx`, `AppShell.tsx`):**
   - Updated `signOut` and `handleRemoteRevocation` for Free (`!cloudSyncAllowed`) accounts to automatically download `growy-backup-YYYY-MM-DD.json` to `Downloads` (when local financial records exist), wait `150ms` (with deferred `URL.revokeObjectURL`) so the download reliably initiates, and then completely purge `localStorage`, `sessionStorage`, and `IndexedDB` via `wipeBrowserLocalData()` so zero sensitive data or auth tokens remain on the device.
 - **Free Plan Strictly Local-Only & 1-Device Architecture (`plans.ts`, `deviceSession.ts`, `AuthContext.tsx`, `SubscriptionContext.tsx`, `AppShell.tsx`, `DeviceLimitModal.tsx`, `OverviewView.tsx`):**

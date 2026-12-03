@@ -760,8 +760,11 @@ export const en = {
   'devices.limitTitle': 'Device Limit Reached',
   'devices.limitSubtitle': 'You are already signed in on {n} device(s). Sign out a device below to continue on this one.',
   'devices.freeLimitSubtitle': 'Your Free plan supports 1 device with local-only storage (no cloud sync).',
-  'devices.freeLocalNote': 'Signing out that device will not transfer its local data to this device.',
   'devices.freeUpgradeShortCta': 'Upgrade for Cloud Sync',
+  'devices.remoteConfirmTitle': 'Sign Out Initial Device?',
+  'devices.remoteConfirmBody': 'Your Free plan does not sync data to the cloud. The only way to download your .json backup is by signing out directly from that device.',
+  'devices.remoteConfirmCheckbox': 'I understand that if I sign out the initial device remotely, I will lose any local data that wasn\'t backed up.',
+  'devices.remoteConfirmAgree': 'I agree',
   'devices.remoteSignedOutNotice': 'This session was signed out from another device.',
 
   // Billing, Plans & Legal
