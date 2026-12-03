@@ -619,6 +619,8 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
         loans={loans}
         globalCurrency={globalCurrency}
         convertToGlobal={convertToGlobal}
+        periodValue={periodValue}
+        periodTotalExpenses={periodSummary.totalExpenses}
         timeZone={timezone}
       />
 

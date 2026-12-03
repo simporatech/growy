@@ -254,3 +254,89 @@ export function buildUpcoming14Days(
   return { items, due7DaysOutflow };
 }
 
+export type SpendingRateUnit = 'day' | 'week' | 'month' | 'year';
+
+export interface AverageSpendingMetrics {
+  dailyAverage: number;
+  rateAmount: number;
+  effectiveDays: number;
+  isElapsedBasis: boolean;
+}
+
+const SPENDING_UNIT_MULTIPLIER: Record<SpendingRateUnit, number> = {
+  day: 1,
+  week: 7,
+  month: 30,
+  year: 365,
+};
+
+function diffInclusiveDaysUTC(startStr: string, endStr: string): number {
+  const [sy, sm, sd] = startStr.slice(0, 10).split('-').map(Number);
+  const [ey, em, ed] = endStr.slice(0, 10).split('-').map(Number);
+  if (!sy || !sm || !sd || !ey || !em || !ed) return 1;
+  const utcStart = Date.UTC(sy, sm - 1, sd);
+  const utcEnd = Date.UTC(ey, em - 1, ed);
+  return Math.max(1, Math.round((utcEnd - utcStart) / 86_400_000) + 1);
+}
+
+/**
+ * Computes the user's average spending rate over the active Overview date filter.
+ * When the filtered range includes today, divides by elapsed days so far so future
+ * unspent days do not dilute the burn rate; when completely in the past, divides by
+ * the full filtered range length.
+ */
+export function computeAverageSpendingMetrics(
+  totalFilteredExpenses: number,
+  period: TimePeriodValue,
+  unit: SpendingRateUnit,
+  transactions: Transaction[],
+  timeZone?: string
+): AverageSpendingMetrics {
+  const todayStr = formatDateYYYYMMDD(new Date(), timeZone);
+  const { startDate, endDate } = resolveTimePeriodBounds(period, timeZone);
+
+  let effectiveDays = 1;
+  let isElapsedBasis = true;
+
+  if (!startDate && !endDate) {
+    // 'all_time': span from earliest operational transaction (<= today) through today
+    let earliest: string | null = null;
+    for (const tx of transactions) {
+      if (tx.status === 'scheduled' || tx.excludeFromCashFlow) continue;
+      const d = tx.date.slice(0, 10);
+      if (d <= todayStr && (!earliest || d < earliest)) {
+        earliest = d;
+      }
+    }
+    effectiveDays = earliest ? diffInclusiveDaysUTC(earliest, todayStr) : 1;
+    isElapsedBasis = true;
+  } else {
+    const startStr = startDate ?? todayStr;
+    const endStr = endDate ?? todayStr;
+    if (startStr > todayStr) {
+      // Purely future custom range
+      effectiveDays = diffInclusiveDaysUTC(startStr, endStr);
+      isElapsedBasis = false;
+    } else if (endStr >= todayStr) {
+      // Active range including today -> elapsed days so far
+      effectiveDays = diffInclusiveDaysUTC(startStr, todayStr);
+      isElapsedBasis = true;
+    } else {
+      // Completely in the past -> total days in range
+      effectiveDays = diffInclusiveDaysUTC(startStr, endStr);
+      isElapsedBasis = false;
+    }
+  }
+
+  const safeExpenses = Math.max(0, Number(totalFilteredExpenses) || 0);
+  const dailyAverage = safeExpenses / Math.max(1, effectiveDays);
+  const rateAmount = dailyAverage * SPENDING_UNIT_MULTIPLIER[unit];
+
+  return {
+    dailyAverage,
+    rateAmount,
+    effectiveDays,
+    isElapsedBasis,
+  };
+}
+

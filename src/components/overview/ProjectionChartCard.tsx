@@ -1,7 +1,13 @@
 import { useId, useMemo, useState } from 'react';
+import { Flame } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, BudgetCategory, Loan, Subscription, Transaction } from '../../types/finance';
 import { formatCurrencyAmount } from '../../utils/accountMetrics';
+import { TimePeriodValue } from '../../utils/dateRangeFilter';
+import {
+  computeAverageSpendingMetrics,
+  SpendingRateUnit,
+} from '../../utils/overviewMetrics';
 import { buildFinancialProjection, ProjectionHorizon } from '../../utils/projectionEngine';
 
 interface ProjectionChartCardProps {
@@ -13,6 +19,8 @@ interface ProjectionChartCardProps {
   loans: Loan[];
   globalCurrency: string;
   convertToGlobal: (amount: number, fromCurrency: string) => number;
+  periodValue: TimePeriodValue;
+  periodTotalExpenses: number;
   timeZone?: string;
 }
 
@@ -25,12 +33,27 @@ export function ProjectionChartCard({
   loans,
   globalCurrency,
   convertToGlobal,
+  periodValue,
+  periodTotalExpenses,
   timeZone,
 }: ProjectionChartCardProps) {
   const { locale, t } = useLanguage();
   const [horizon, setHorizon] = useState<ProjectionHorizon>('this_month');
+  const [spendingUnit, setSpendingUnit] = useState<SpendingRateUnit>('day');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const realGradId = useId();
+
+  const avgSpending = useMemo(
+    () =>
+      computeAverageSpendingMetrics(
+        periodTotalExpenses,
+        periodValue,
+        spendingUnit,
+        transactions,
+        timeZone
+      ),
+    [periodTotalExpenses, periodValue, spendingUnit, transactions, timeZone]
+  );
 
   const projection = useMemo(
     () =>
@@ -200,6 +223,70 @@ export function ProjectionChartCard({
               {formatCurrencyAmount(projectedNetChange, globalCurrency)}
             </span>
           </div>
+        </div>
+      </div>
+
+      {/* Average Spending Rate KPI + Unit Selector */}
+      <div className="rounded-2xl border border-dynamic-accent/30 bg-[#333333]/55 px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="bg-dynamic-accent-soft border-dynamic-accent/40 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
+            <Flame className="h-4 w-4 text-dynamic-accent" />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-xs font-medium text-[#B8B8BE]">
+                {t('overview.avgSpendingTitle')}:
+              </span>
+              <span className="font-display text-base sm:text-lg font-bold text-dynamic-accent tabular-nums">
+                {formatCurrencyAmount(avgSpending.rateAmount, globalCurrency)}
+                <span className="text-xs font-medium text-[#B8B8BE] ml-1">
+                  / {t(`overview.avgSpendingSuffix.${spendingUnit}` as const)}
+                </span>
+              </span>
+            </div>
+            <p className="text-[11px] text-[#B8B8BE] leading-snug">
+              {t(
+                avgSpending.isElapsedBasis
+                  ? avgSpending.effectiveDays === 1
+                    ? 'overview.avgSpendingBasisElapsedOne'
+                    : 'overview.avgSpendingBasisElapsed'
+                  : avgSpending.effectiveDays === 1
+                    ? 'overview.avgSpendingBasisTotalOne'
+                    : 'overview.avgSpendingBasisTotal'
+              ).replace('{days}', String(avgSpending.effectiveDays))}
+            </p>
+          </div>
+        </div>
+
+        <div
+          role="group"
+          aria-label={t('overview.avgSpendingTitle')}
+          className="grid grid-cols-4 sm:inline-flex rounded-xl border border-white/[0.08] bg-black/35 p-1 shrink-0"
+        >
+          {(
+            [
+              { id: 'day', label: t('overview.avgSpendingUnit.day') },
+              { id: 'week', label: t('overview.avgSpendingUnit.week') },
+              { id: 'month', label: t('overview.avgSpendingUnit.month') },
+              { id: 'year', label: t('overview.avgSpendingUnit.year') },
+            ] as const
+          ).map((opt) => {
+            const active = spendingUnit === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSpendingUnit(opt.id)}
+                className={`min-h-[44px] sm:min-h-[34px] rounded-lg px-2.5 sm:px-3 text-xs font-semibold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-dynamic-accent-soft border border-dynamic-accent text-white shadow-sm'
+                    : 'text-[#B8B8BE] hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

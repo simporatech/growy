@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Overview Financial Projection Average Spending Rate (`overviewMetrics.ts`, `ProjectionChartCard.tsx`, `OverviewView.tsx`, `en.ts`, `es.ts`):**
+  - Added `computeAverageSpendingMetrics` in `overviewMetrics.ts` to calculate the filtered period's real expense burn rate (including applied deferred expense installments, excluding internal/deferred initial transfers, converted to `baseCurrency`), dividing by elapsed days so far when the period includes today or total days when the period is in the past.
+  - Added an **Average Spending** KPI bar inside `ProjectionChartCard.tsx` with a responsive `Day | Week | Month | Year` (`Día | Semana | Mes | Año`) unit selector (`1 / 7 / 30 / 365` multiplier, defaulting to `Day`) and dynamic elapsed/total-days basis subtitle.
 - **Dynamic Base Currency Binding & FX Conversion for `Deferred Balance (System)` (`deferredMetrics.ts`, `AuthContext.tsx`, `CurrencyContext.tsx`):**
   - Added `convertDeferredSystemToBaseCurrency` in `deferredMetrics.ts` to rebind `sys_deferred_balance.currency` to the active `baseCurrency` and convert all system-account deferred transaction amounts (`_init.toAmount`, `_init_sys.amount`, and `_inst_k.amount`) using Growy's Live FX rates with exact cent reconciliation on each plan's final installment.
   - Wired `syncBaseCurrencyAndConvertDeferred` in `AuthContext.tsx` and `CurrencyContext.tsx` so switching primary currency in Settings (or loading an existing vault whose `sys_deferred_balance.currency` differs from `baseCurrency`) automatically updates the system account badge, formatted symbols, converted balance, and `Prepaid / Unearned` breakdown without distorting `True Net Worth`.
