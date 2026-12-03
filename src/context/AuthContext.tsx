@@ -143,6 +143,7 @@ interface AuthContextValue {
   remoteRevokedNotice: boolean;
   clearRemoteRevokedNotice: () => void;
   revokeBlockedDeviceAndContinue: (deviceId: string) => Promise<void>;
+  autoDismissDeviceLimit: () => Promise<void>;
   cancelDeviceLimit: () => Promise<void>;
   refreshActiveDevices: () => Promise<UserDeviceSession[]>;
   revokeDevice: (deviceId: string) => Promise<void>;
@@ -1640,6 +1641,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [deviceLimitState, runCloudReconcile]
   );
 
+  const autoDismissDeviceLimit = useCallback(async () => {
+    if (!deviceLimitState) return;
+    const { userId, profile } = deviceLimitState;
+    const reg = await registerOrTouchDeviceSession(userId);
+    if (!reg.allowed) {
+      setDeviceLimitState({ userId, profile, sessions: reg.sessions, maxDevices: reg.maxDevices });
+      return;
+    }
+    setDeviceLimitState(null);
+    setRemoteRevokedNotice(false);
+    localStorage.setItem(SESSION_KEY, profile.id);
+    skipNextPushRef.current = true;
+    setUser(profile);
+    void runCloudReconcile(profile);
+  }, [deviceLimitState, runCloudReconcile]);
+
   const cancelDeviceLimit = useCallback(async () => {
     setDeviceLimitState(null);
     localStorage.removeItem(SESSION_KEY);
@@ -1739,6 +1756,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         remoteRevokedNotice,
         clearRemoteRevokedNotice,
         revokeBlockedDeviceAndContinue,
+        autoDismissDeviceLimit,
         cancelDeviceLimit,
         refreshActiveDevices,
         revokeDevice,

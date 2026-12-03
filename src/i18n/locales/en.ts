@@ -749,7 +749,7 @@ export const en = {
   'billing.feat.freeTx': '40 transactions per month',
   'billing.feat.freeBudgetsGoals': '10 budgets & 4 income goals',
   'billing.feat.freeAi': '5 Growy Intelligence questions / mo',
-  'billing.feat.freeDevices': '1 active device',
+  'billing.feat.freeDevices': '2 active devices',
   'billing.feat.plusAccounts': 'Up to 8 accounts',
   'billing.feat.plusTx': '300 transactions per month',
   'billing.feat.plusBudgetsGoals': '25 budgets & 10 income goals',

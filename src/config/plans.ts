@@ -61,7 +61,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
       maxDeferred: 0,
       maxLoans: 0,
       maxAiQuestionsPerMonth: 5,
-      maxDevices: 1,
+      maxDevices: 2,
     },
   },
   plus: {

@@ -751,7 +751,7 @@ export const es: Record<TranslationKey, string> = {
   'billing.feat.freeTx': '40 transacciones al mes',
   'billing.feat.freeBudgetsGoals': '10 presupuestos y 4 metas de ingreso',
   'billing.feat.freeAi': '5 consultas de Growy Intelligence / mes',
-  'billing.feat.freeDevices': '1 dispositivo activo',
+  'billing.feat.freeDevices': '2 dispositivos activos',
   'billing.feat.plusAccounts': 'Hasta 8 cuentas',
   'billing.feat.plusTx': '300 transacciones al mes',
   'billing.feat.plusBudgetsGoals': '25 presupuestos y 10 metas de ingreso',

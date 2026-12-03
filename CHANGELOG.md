@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Device Limit Race Condition Fix & Free Tier 2-Device Allowance (`deviceSession.ts`, `AuthContext.tsx`, `SubscriptionContext.tsx`, `DeviceLimitModal.tsx`, `plans.ts`):**
+  - Increased Free plan `maxDevices` from `1` to `2` in `src/config/plans.ts` and updated bilingual billing copy (`en.ts` / `es.ts`).
+  - Fixed session startup race condition where `trialing`, `pro`, `plus`, `past_due` (within `grace_period_ends_at`), and `is_lifetime` users could be falsely evaluated as `free` while `user_subscriptions` was still loading or unreachable: `fetchEffectiveMaxDevices` now fails open (`resolved: false` → `allowed: true`) on transient query errors, `SubscriptionContext` resolves `targetUserId = user?.id ?? deviceLimitState?.userId ?? null`, `DeviceLimitModal` suppresses rendering while `isLoadingSubscription === true`, and `autoDismissDeviceLimit()` automatically completes login if the resolved tier's `maxDevices` exceeds active sessions.
 - **Transactions Default Period (`this_month`):** Updated `TransactionsView.tsx` default time-period filter and reset state from `all_time` to `this_month` (`Este mes`), while keeping `date` desc default sort (`name` asc everywhere else).
 - **Universal Page Header, Export & Filter Bar Standard Across All Views:**
   - Standardized the top `glass-card` header (`p-6 sm:p-7 rounded-3xl`, left title/subtitle/quota pill, right `Export` button + `#97f2cc` primary CTA) across `OverviewView`, `AccountsView`, `TransactionsView`, `BudgetsView`, `SubscriptionsView`, `DeferredView`, `LoansView`, `GrowyIntelligenceView`, and `SettingsView`.

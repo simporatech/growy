@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, Monitor, ShieldAlert, Smartphone, Tablet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { UserDeviceSession } from '../../utils/deviceSession';
 
@@ -27,16 +28,34 @@ export function formatRelativeActive(
 }
 
 export function DeviceLimitModal() {
-  const { deviceLimitState, revokeBlockedDeviceAndContinue, cancelDeviceLimit } = useAuth();
+  const {
+    deviceLimitState,
+    revokeBlockedDeviceAndContinue,
+    autoDismissDeviceLimit,
+    cancelDeviceLimit,
+  } = useAuth();
+  const { isLoading: isLoadingSubscription, limits } = useSubscription();
   const { t } = useLanguage();
   const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
   const [canceling, setCanceling] = useState(false);
 
+  useEffect(() => {
+    if (!deviceLimitState || isLoadingSubscription) return;
+    if (limits.maxDevices > deviceLimitState.sessions.length) {
+      void autoDismissDeviceLimit();
+    }
+  }, [deviceLimitState, isLoadingSubscription, limits.maxDevices, autoDismissDeviceLimit]);
+
   if (typeof document === 'undefined') return null;
+
+  const shouldShowModal =
+    Boolean(deviceLimitState) &&
+    !isLoadingSubscription &&
+    Boolean(deviceLimitState && deviceLimitState.sessions.length >= limits.maxDevices);
 
   return createPortal(
     <AnimatePresence>
-      {deviceLimitState && (
+      {shouldShowModal && deviceLimitState && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

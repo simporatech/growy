@@ -126,30 +126,44 @@ export async function fetchUserSessions(userId: string): Promise<UserDeviceSessi
   return data as UserDeviceSession[];
 }
 
-export async function fetchEffectiveMaxDevices(userId: string): Promise<number> {
+export async function fetchEffectiveMaxDevices(userId: string): Promise<{
+  maxDevices: number;
+  resolved: boolean;
+}> {
   if (!isSupabaseConfigured || !supabase) {
-    return getPlanLimits('free').maxDevices;
+    return { maxDevices: getPlanLimits('free').maxDevices, resolved: true };
   }
   const { data, error } = await supabase
     .from('user_subscriptions')
-    .select('plan_tier, status, is_lifetime, paddle_subscription_id')
+    .select('plan_tier, status, is_lifetime, paddle_subscription_id, grace_period_ends_at')
     .eq('user_id', userId)
     .maybeSingle<{
       plan_tier: PlanTier;
       status: string;
       is_lifetime?: boolean;
       paddle_subscription_id?: string | null;
+      grace_period_ends_at?: string | null;
     }>();
 
-  if (error || !data) {
-    return getPlanLimits('free').maxDevices;
+  if (error) {
+    // Fail-open when subscription lookup transiently fails so paid/trial/lifetime users are not falsely blocked
+    return { maxDevices: getPlanLimits('pro').maxDevices, resolved: false };
+  }
+  if (!data) {
+    return { maxDevices: getPlanLimits('free').maxDevices, resolved: true };
   }
   if (data.is_lifetime || data.paddle_subscription_id?.startsWith('lifetime_')) {
-    return getPlanLimits('pro').maxDevices;
+    return { maxDevices: getPlanLimits('pro').maxDevices, resolved: true };
   }
+  const graceActive =
+    data.status === 'past_due' &&
+    Boolean(data.grace_period_ends_at) &&
+    Date.parse(data.grace_period_ends_at ?? '') > Date.now();
   const activeTier: PlanTier =
-    data.status === 'active' || data.status === 'trialing' ? data.plan_tier : 'free';
-  return getPlanLimits(activeTier).maxDevices;
+    data.status === 'active' || data.status === 'trialing' || graceActive
+      ? data.plan_tier
+      : 'free';
+  return { maxDevices: getPlanLimits(activeTier).maxDevices, resolved: true };
 }
 
 export async function registerOrTouchDeviceSession(userId: string): Promise<{
@@ -161,7 +175,10 @@ export async function registerOrTouchDeviceSession(userId: string): Promise<{
     return { allowed: true, sessions: [], maxDevices: getPlanLimits('free').maxDevices };
   }
 
-  const maxDevices = await fetchEffectiveMaxDevices(userId);
+  const { maxDevices, resolved } = await fetchEffectiveMaxDevices(userId);
+  if (!resolved) {
+    return { allowed: true, sessions: [], maxDevices };
+  }
   const meta = parseDeviceMetadata();
   const { data: existingRows, error: fetchError } = await supabase
     .from('user_sessions')

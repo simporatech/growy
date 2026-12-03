@@ -106,7 +106,8 @@ function writeLocalAiQuota(userId: string, monthKey: string, used: number): void
 }
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, deviceLimitState } = useAuth();
+  const targetUserId = user?.id ?? deviceLimitState?.userId ?? null;
   const [row, setRow] = useState<UserSubscriptionRow | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [localAiUsed, setLocalAiUsed] = useState(0);
@@ -114,13 +115,13 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
 
   const refreshSubscription = useCallback(async () => {
-    if (!user?.id) {
+    if (!targetUserId) {
       setRow(null);
       return;
     }
 
     if (!isSupabaseConfigured || !supabase) {
-      setLocalAiUsed(readLocalAiQuota(user.id).used);
+      setLocalAiUsed(readLocalAiQuota(targetUserId).used);
       setRow(null);
       return;
     }
@@ -130,7 +131,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       const { data, error } = await supabase
         .from('user_subscriptions')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', targetUserId)
         .maybeSingle<UserSubscriptionRow>();
 
       if (!error && data) {
@@ -141,14 +142,14 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     } finally {
       setIsLoading(false);
     }
-  }, [user?.id]);
+  }, [targetUserId]);
 
   useEffect(() => {
     void refreshSubscription();
     if (user?.id && isSupabaseConfigured && supabase) {
       void supabase.rpc('touch_user_activity');
     }
-  }, [refreshSubscription, user?.id]);
+  }, [refreshSubscription, targetUserId]);
 
   useEffect(() => {
     setOnPaddleCheckoutCompleted(() => {
