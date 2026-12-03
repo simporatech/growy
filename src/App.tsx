@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { CheckCircle2, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { LanguageProvider } from './i18n/LanguageContext';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { DeviceLimitModal } from './components/auth/DeviceLimitModal';
 import { AppShell } from './components/layout/AppShell';
@@ -51,8 +52,15 @@ class AppErrorBoundary extends React.Component<
 }
 
 function AppContent() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, passwordResetSuccess, clearPasswordResetSuccess } = useAuth();
+  const { t } = useLanguage();
   const legalDoc = useLegalRoute();
+
+  useEffect(() => {
+    if (!passwordResetSuccess) return;
+    const timer = window.setTimeout(() => clearPasswordResetSuccess(), 5000);
+    return () => window.clearTimeout(timer);
+  }, [passwordResetSuccess, clearPasswordResetSuccess]);
 
   if (legalDoc) {
     return <LegalPage doc={legalDoc} />;
@@ -76,6 +84,23 @@ function AppContent() {
     <>
       {user ? <AppShell /> : <AuthScreen />}
       <DeviceLimitModal />
+      {passwordResetSuccess && (
+        <div
+          role="status"
+          className="fixed top-4 right-4 z-[90] max-w-sm flex items-center gap-3 rounded-2xl border border-[#97f2cc]/40 bg-[#333333]/95 backdrop-blur-xl px-4 py-3 text-xs font-medium text-white shadow-2xl"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#97f2cc]" />
+          <span className="leading-relaxed">{t('auth.resetSuccessToast')}</span>
+          <button
+            type="button"
+            onClick={clearPasswordResetSuccess}
+            aria-label="Close"
+            className="ml-1 shrink-0 rounded-lg p-1 text-[#A3A3A3] hover:text-white transition-colors"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </>
   );
 }

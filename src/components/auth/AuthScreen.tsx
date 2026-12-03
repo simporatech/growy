@@ -19,6 +19,7 @@ import { TranslationKey } from '../../i18n/locales/en';
 import { navigateToPath } from '../../utils/legalRoute';
 
 type AuthMode = 'signin' | 'signup';
+type RecoveryStep = 'request' | 'verify' | 'new_password';
 
 const CARD_LAYOUT_SPRING = {
   type: 'spring' as const,
@@ -49,6 +50,11 @@ export function AuthScreen() {
     createAccount,
     verifySignupOtp,
     resendSignupOtp,
+    isPasswordRecovery,
+    requestPasswordRecovery,
+    verifyRecoveryOtp,
+    completePasswordRecovery,
+    cancelPasswordRecovery,
     remoteRevokedNotice,
     clearRemoteRevokedNotice,
   } = useAuth();
@@ -61,10 +67,24 @@ export function AuthScreen() {
   const [showPin, setShowPin] = useState(false);
 
   const [pendingOtpEmail, setPendingOtpEmail] = useState<string | null>(null);
+  const [recoveryStep, setRecoveryStep] = useState<RecoveryStep | null>(null);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    if (isPasswordRecovery) {
+      setPendingOtpEmail(null);
+      setRecoveryStep('new_password');
+      setError(null);
+    }
+  }, [isPasswordRecovery]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -73,10 +93,10 @@ export function AuthScreen() {
   }, [resendCooldown]);
 
   useEffect(() => {
-    if (pendingOtpEmail) {
+    if (pendingOtpEmail || recoveryStep === 'verify') {
       window.setTimeout(() => otpInputRefs.current[0]?.focus(), 120);
     }
-  }, [pendingOtpEmail]);
+  }, [pendingOtpEmail, recoveryStep]);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -164,7 +184,8 @@ export function AuthScreen() {
   };
 
   const handleVerifyOtp = async (codeOverride?: string) => {
-    if (!pendingOtpEmail || isSubmitting) return;
+    const activeEmail = recoveryStep === 'verify' ? recoveryEmail.trim().toLowerCase() : pendingOtpEmail;
+    if (!activeEmail || isSubmitting) return;
     const code = (codeOverride ?? otpDigits.join('')).trim();
     if (code.length !== 6) {
       triggerError(t('auth.otpErrorLength'));
@@ -175,7 +196,13 @@ export function AuthScreen() {
     setNotice(null);
     setIsSubmitting(true);
     try {
-      await verifySignupOtp(pendingOtpEmail, code);
+      if (recoveryStep === 'verify') {
+        await verifyRecoveryOtp(activeEmail, code);
+        setOtpDigits(['', '', '', '', '', '']);
+        setRecoveryStep('new_password');
+      } else {
+        await verifySignupOtp(activeEmail, code);
+      }
     } catch (err) {
       if (err instanceof Error) {
         if (KNOWN_ERROR_KEYS.has(err.message)) {
@@ -194,13 +221,19 @@ export function AuthScreen() {
   };
 
   const handleResendOtp = async () => {
-    if (!pendingOtpEmail || resendCooldown > 0 || isResendingOtp) return;
+    const activeEmail = recoveryStep === 'verify' ? recoveryEmail.trim().toLowerCase() : pendingOtpEmail;
+    if (!activeEmail || resendCooldown > 0 || isResendingOtp) return;
     setError(null);
     setIsResendingOtp(true);
     try {
-      await resendSignupOtp(pendingOtpEmail);
+      if (recoveryStep === 'verify') {
+        await requestPasswordRecovery(activeEmail);
+        setNotice(t('auth.recoveryCodeSentNotice'));
+      } else {
+        await resendSignupOtp(activeEmail);
+        setNotice(t('auth.otpResentNotice'));
+      }
       setResendCooldown(60);
-      setNotice(t('auth.otpResentNotice'));
     } catch (err) {
       if (err instanceof Error && err.message.trim()) {
         triggerError(err.message);
@@ -209,6 +242,90 @@ export function AuthScreen() {
       }
     } finally {
       setIsResendingOtp(false);
+    }
+  };
+
+  const handleOpenRecovery = () => {
+    setError(null);
+    setNotice(null);
+    clearRemoteRevokedNotice();
+    setRecoveryEmail(email.trim());
+    setOtpDigits(['', '', '', '', '', '']);
+    setNewPassword('');
+    setConfirmPassword('');
+    setRecoveryStep('request');
+  };
+
+  const handleBackToSignIn = () => {
+    setPendingOtpEmail(null);
+    setRecoveryStep(null);
+    setOtpDigits(['', '', '', '', '', '']);
+    setNewPassword('');
+    setConfirmPassword('');
+    setError(null);
+    setNotice(null);
+    if (isPasswordRecovery) {
+      void cancelPasswordRecovery();
+    }
+  };
+
+  const handleRequestRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const trimmed = recoveryEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      triggerError(t('auth.errorInvalidEmail'));
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await requestPasswordRecovery(trimmed);
+      setRecoveryEmail(trimmed);
+      setOtpDigits(['', '', '', '', '', '']);
+      setResendCooldown(60);
+      setNotice(t('auth.recoveryCodeSentNotice'));
+      setRecoveryStep('verify');
+    } catch (err) {
+      if (err instanceof Error && KNOWN_ERROR_KEYS.has(err.message)) {
+        triggerError(t(err.message as TranslationKey));
+      } else if (err instanceof Error && err.message.trim()) {
+        triggerError(err.message);
+      } else {
+        triggerError(t('auth.errorGeneric'));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCompleteRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (newPassword.length < 6) {
+      triggerError(t('auth.errorPasswordLength'));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      triggerError(t('auth.errorPasswordMismatch'));
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await completePasswordRecovery(newPassword);
+    } catch (err) {
+      if (err instanceof Error && KNOWN_ERROR_KEYS.has(err.message)) {
+        triggerError(t(err.message as TranslationKey));
+      } else if (err instanceof Error && err.message.trim()) {
+        triggerError(err.message);
+      } else {
+        triggerError(t('auth.errorGeneric'));
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -369,24 +486,38 @@ export function AuthScreen() {
 
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
-                    key={`${mode}-${locale}`}
+                    key={`${recoveryStep ?? mode}-${locale}`}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.18, ease: 'easeOut' }}
                   >
                     <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-white">
-                      {mode === 'signin' ? t('auth.signInTitle') : t('auth.createAccountTitle')}
+                      {recoveryStep === 'new_password'
+                        ? t('auth.resetNewPasswordTitle')
+                        : recoveryStep
+                          ? t('auth.recoveryTitle')
+                          : mode === 'signin'
+                            ? t('auth.signInTitle')
+                            : t('auth.createAccountTitle')}
                     </h1>
                     <p className="mt-1.5 text-sm text-[#A3A3A3]">
-                      {mode === 'signin' ? t('auth.signInSubtitle') : t('auth.createAccountSubtitle')}
+                      {recoveryStep === 'new_password'
+                        ? t('auth.resetNewPasswordSubtitle')
+                        : recoveryStep === 'request'
+                          ? t('auth.recoverySubtitle')
+                          : recoveryStep === 'verify'
+                            ? t('auth.recoveryOtpSubtitle').replace('{email}', recoveryEmail)
+                            : mode === 'signin'
+                              ? t('auth.signInSubtitle')
+                              : t('auth.createAccountSubtitle')}
                     </p>
                   </motion.div>
                 </AnimatePresence>
               </motion.div>
 
               {/* Apple-style Segmented Pill Toggle with layoutId */}
-              {!pendingOtpEmail && (
+              {!pendingOtpEmail && !recoveryStep && (
                 <motion.div
                   layout="position"
                   initial={{ opacity: 0, y: 8 }}
@@ -457,8 +588,8 @@ export function AuthScreen() {
                 )}
               </AnimatePresence>
 
-              {pendingOtpEmail ? (
-                /* 6-Digit Email Verification Code View */
+              {pendingOtpEmail || recoveryStep === 'verify' ? (
+                /* 6-Digit Email Verification Code View (Signup or Recovery) */
                 <motion.form
                   layout
                   initial={{ opacity: 0, y: 8 }}
@@ -478,10 +609,13 @@ export function AuthScreen() {
                       <ShieldCheck className="w-6 h-6" style={{ color: 'var(--accent-color)' }} />
                     </div>
                     <h2 className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                      {t('auth.otpTitle')}
+                      {recoveryStep === 'verify' ? t('auth.recoveryOtpTitle') : t('auth.otpTitle')}
                     </h2>
                     <p className="text-sm text-[#86868B] dark:text-[#98989D] leading-relaxed">
-                      {t('auth.otpSubtitle').replace('{email}', pendingOtpEmail)}
+                      {(recoveryStep === 'verify' ? t('auth.recoveryOtpSubtitle') : t('auth.otpSubtitle')).replace(
+                        '{email}',
+                        recoveryStep === 'verify' ? recoveryEmail : (pendingOtpEmail ?? '')
+                      )}
                     </p>
                   </div>
 
@@ -529,17 +663,12 @@ export function AuthScreen() {
                   <div className="flex items-center justify-between pt-1 text-xs font-medium">
                     <button
                       type="button"
-                      onClick={() => {
-                        setPendingOtpEmail(null);
-                        setOtpDigits(['', '', '', '', '', '']);
-                        setError(null);
-                        setNotice(null);
-                      }}
+                      onClick={handleBackToSignIn}
                       disabled={isSubmitting}
                       className="inline-flex items-center gap-1.5 text-[#86868B] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-colors py-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>{t('auth.otpChangeEmail')}</span>
+                      <span>{recoveryStep === 'verify' ? t('auth.backToSignIn') : t('auth.otpChangeEmail')}</span>
                     </button>
 
                     <button
@@ -552,6 +681,164 @@ export function AuthScreen() {
                       {resendCooldown > 0
                         ? t('auth.otpResendCountdown').replace('{s}', String(resendCooldown))
                         : t('auth.otpResendButton')}
+                    </button>
+                  </div>
+                </motion.form>
+              ) : recoveryStep === 'request' ? (
+                /* Step 1: Request 6-Digit Recovery Code */
+                <motion.form
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25 }}
+                  onSubmit={handleRequestRecovery}
+                  noValidate
+                  className="space-y-4"
+                >
+                  <div>
+                    <label htmlFor="growy-recovery-email" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
+                      {t('auth.emailLabel')}
+                    </label>
+                    <div className="group relative">
+                      <Mail className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
+                      <input
+                        id="growy-recovery-email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder={t('auth.emailPlaceholder')}
+                        value={recoveryEmail}
+                        onChange={(e) => setRecoveryEmail(e.target.value)}
+                        className="focus-dynamic-accent w-full rounded-xl bg-black/25 border border-white/[0.08] pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/25 outline-none transition-all duration-200"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      style={{ backgroundColor: 'var(--accent-color)', color: 'var(--accent-foreground, #1A1A1C)' }}
+                      className="bg-dynamic-accent w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all hover:opacity-90 active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>{t('auth.sendingRecoveryCode')}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{t('auth.sendRecoveryCodeButton')}</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      onClick={handleBackToSignIn}
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A3A3A3] hover:text-white transition-colors py-2 min-h-[44px] cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{t('auth.backToSignIn')}</span>
+                    </button>
+                  </div>
+                </motion.form>
+              ) : recoveryStep === 'new_password' ? (
+                /* Step 3: Set New Password & Auto-Login */
+                <motion.form
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25 }}
+                  onSubmit={handleCompleteRecovery}
+                  noValidate
+                  className="space-y-4"
+                >
+                  <div>
+                    <label htmlFor="growy-new-password" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
+                      {t('auth.newPasswordLabel')}
+                    </label>
+                    <div className="group relative">
+                      <Lock className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
+                      <input
+                        id="growy-new-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        placeholder="••••••••"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="focus-dynamic-accent w-full rounded-xl bg-black/25 border border-white/[0.08] pl-10 pr-10 py-2.5 text-base sm:text-sm text-white placeholder:text-white/25 outline-none transition-all duration-200"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                        aria-label={showNewPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A3A3A3] hover:text-white transition-colors p-1"
+                      >
+                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="growy-confirm-password" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
+                      {t('auth.confirmPasswordLabel')}
+                    </label>
+                    <div className="group relative">
+                      <Lock className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
+                      <input
+                        id="growy-confirm-password"
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        placeholder="••••••••"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="focus-dynamic-accent w-full rounded-xl bg-black/25 border border-white/[0.08] pl-10 pr-10 py-2.5 text-base sm:text-sm text-white placeholder:text-white/25 outline-none transition-all duration-200"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword((prev) => !prev)}
+                        aria-label={showConfirmPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A3A3A3] hover:text-white transition-colors p-1"
+                      >
+                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      style={{ backgroundColor: 'var(--accent-color)', color: 'var(--accent-foreground, #1A1A1C)' }}
+                      className="bg-dynamic-accent w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all hover:opacity-90 active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>{t('auth.updatingPasswordButton')}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{t('auth.updatePasswordButton')}</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      onClick={handleBackToSignIn}
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A3A3A3] hover:text-white transition-colors py-2 min-h-[44px] cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{t('auth.backToSignIn')}</span>
                     </button>
                   </div>
                 </motion.form>
@@ -619,9 +906,21 @@ export function AuthScreen() {
                 </motion.div>
 
                 <motion.div layout="position">
-                  <label htmlFor="growy-password" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
-                    {t('auth.passwordLabel')}
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="growy-password" className="block text-xs font-medium text-[#A3A3A3]">
+                      {t('auth.passwordLabel')}
+                    </label>
+                    {mode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={handleOpenRecovery}
+                        className="text-xs font-medium hover:underline transition-opacity cursor-pointer"
+                        style={{ color: 'var(--accent-color)' }}
+                      >
+                        {t('auth.forgotPasswordLink')}
+                      </button>
+                    )}
+                  </div>
                   <div className="group relative">
                     <Lock className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
                     <input

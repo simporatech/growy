@@ -89,6 +89,13 @@ interface AuthContextValue {
   createAccount: (input: CreateAccountInput) => Promise<void>;
   verifySignupOtp: (email: string, token: string) => Promise<void>;
   resendSignupOtp: (email: string) => Promise<void>;
+  isPasswordRecovery: boolean;
+  passwordResetSuccess: boolean;
+  clearPasswordResetSuccess: () => void;
+  requestPasswordRecovery: (email: string) => Promise<void>;
+  verifyRecoveryOtp: (email: string, token: string) => Promise<void>;
+  completePasswordRecovery: (newPassword: string) => Promise<void>;
+  cancelPasswordRecovery: () => Promise<void>;
   updateUserPreferences: (partialPrefs: Partial<UserPreferences>) => void;
   addFinancialAccount: (account: Omit<Account, 'id' | 'createdAt'>) => Account;
   updateFinancialAccount: (id: string, updates: Partial<Omit<Account, 'id' | 'createdAt'>>) => void;
@@ -284,6 +291,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     maxDevices: number;
   } | null>(null);
   const [remoteRevokedNotice, setRemoteRevokedNotice] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [passwordResetSuccess, setPasswordResetSuccess] = useState(false);
+  const recoveryPendingRef = useRef(false);
 
   const activeDeviceId = getOrCreateDeviceId();
   const latestUserRef = useRef<UserProfile | null>(null);
@@ -489,7 +499,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     supabase.auth.getSession().then(({ data }) => {
-      if (!active || !data.session?.user) return;
+      if (!active || !data.session?.user || recoveryPendingRef.current) return;
       const rec = ensureLocalRecordForCloudUser(data.session.user);
       const profile = toPublicProfile(rec);
       void completeAuthenticatedEntry(profile);
@@ -498,10 +508,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === 'SIGNED_OUT') {
+        recoveryPendingRef.current = false;
+        setIsPasswordRecovery(false);
         localStorage.removeItem(SESSION_KEY);
         setUser(null);
         setDeviceLimitState(null);
+      } else if (event === 'PASSWORD_RECOVERY') {
+        recoveryPendingRef.current = true;
+        setIsPasswordRecovery(true);
       } else if (session?.user && event === 'SIGNED_IN') {
+        if (recoveryPendingRef.current) return;
         const rec = ensureLocalRecordForCloudUser(session.user);
         const profile = toPublicProfile(rec);
         void completeAuthenticatedEntry(profile);
@@ -707,6 +723,91 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) {
       throw mapSupabaseAuthError(error);
+    }
+  }, []);
+
+  const clearPasswordResetSuccess = useCallback(() => {
+    setPasswordResetSuccess(false);
+  }, []);
+
+  const requestPasswordRecovery = useCallback(async (email: string) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('auth.errorGeneric');
+    }
+    const normalized = normalizeEmail(email);
+    const { error } = await supabase.auth.resetPasswordForEmail(normalized);
+    if (error) {
+      throw mapSupabaseAuthError(error);
+    }
+  }, []);
+
+  const verifyRecoveryOtp = useCallback(async (email: string, token: string) => {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('auth.errorGeneric');
+    }
+    const normalized = normalizeEmail(email);
+    recoveryPendingRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: normalized,
+        token: token.trim(),
+        type: 'recovery',
+      });
+      if (error || !data.user) {
+        recoveryPendingRef.current = false;
+        throw error ? mapSupabaseAuthError(error) : new Error('auth.otpErrorInvalid');
+      }
+      setIsPasswordRecovery(true);
+    } catch (err) {
+      recoveryPendingRef.current = false;
+      throw err;
+    }
+  }, []);
+
+  const completePasswordRecovery = useCallback(
+    async (newPassword: string) => {
+      if (!isSupabaseConfigured || !supabase) {
+        throw new Error('auth.errorGeneric');
+      }
+      const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error || !data.user) {
+        throw error ? mapSupabaseAuthError(error) : new Error('auth.errorGeneric');
+      }
+
+      recoveryPendingRef.current = false;
+      setIsPasswordRecovery(false);
+      setPasswordResetSuccess(true);
+
+      const rec = ensureLocalRecordForCloudUser(data.user);
+      const profile = toPublicProfile(rec);
+      const reg = await registerOrTouchDeviceSession(profile.id);
+      if (!reg.allowed) {
+        localStorage.removeItem(SESSION_KEY);
+        setUser(null);
+        setDeviceLimitState({
+          userId: profile.id,
+          profile,
+          sessions: reg.sessions,
+          maxDevices: reg.maxDevices,
+        });
+        return;
+      }
+
+      setDeviceLimitState(null);
+      setRemoteRevokedNotice(false);
+      localStorage.setItem(SESSION_KEY, rec.id);
+      skipNextPushRef.current = true;
+      setUser(profile);
+      void runCloudReconcile(profile);
+    },
+    [ensureLocalRecordForCloudUser, runCloudReconcile]
+  );
+
+  const cancelPasswordRecovery = useCallback(async () => {
+    recoveryPendingRef.current = false;
+    setIsPasswordRecovery(false);
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut().catch(() => {});
     }
   }, []);
 
@@ -1724,6 +1825,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createAccount,
         verifySignupOtp,
         resendSignupOtp,
+        isPasswordRecovery,
+        passwordResetSuccess,
+        clearPasswordResetSuccess,
+        requestPasswordRecovery,
+        verifyRecoveryOtp,
+        completePasswordRecovery,
+        cancelPasswordRecovery,
         updateUserPreferences,
         addFinancialAccount,
         updateFinancialAccount,

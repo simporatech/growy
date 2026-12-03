@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **In-App Forgot Password / 6-Digit Recovery OTP Flow (`AuthContext.tsx`, `AuthScreen.tsx`, `App.tsx`, `en.ts`, `es.ts`):**
+  - Added a 3-step in-app password recovery flow in `AuthScreen.tsx`: (1) `"Forgot password?"` link on Sign In pre-filling email and calling `supabase.auth.resetPasswordForEmail(email)`, (2) 6-digit recovery OTP verification (`verifyOtp({ email, token, type: 'recovery' })`) with auto-advance, paste, auto-submit, and 60s resend cooldown, and (3) `"Create new password"` form with show/hide toggles, length & match validation, and `updateUser({ password })`.
+  - Updated `AuthContext.tsx` with `recoveryPendingRef` and `PASSWORD_RECOVERY` handling in `onAuthStateChange` so verifying a recovery OTP transitions to Step 3 instead of bypassing password entry, then logs the user straight into Growy with a `#97f2cc` success toast in `App.tsx`.
 - **Device Limit Race Condition Fix & Free Tier 2-Device Allowance (`deviceSession.ts`, `AuthContext.tsx`, `SubscriptionContext.tsx`, `DeviceLimitModal.tsx`, `plans.ts`):**
   - Increased Free plan `maxDevices` from `1` to `2` in `src/config/plans.ts` and updated bilingual billing copy (`en.ts` / `es.ts`).
   - Fixed session startup race condition where `trialing`, `pro`, `plus`, `past_due` (within `grace_period_ends_at`), and `is_lifetime` users could be falsely evaluated as `free` while `user_subscriptions` was still loading or unreachable: `fetchEffectiveMaxDevices` now fails open (`resolved: false` → `allowed: true`) on transient query errors, `SubscriptionContext` resolves `targetUserId = user?.id ?? deviceLimitState?.userId ?? null`, `DeviceLimitModal` suppresses rendering while `isLoadingSubscription === true`, and `autoDismissDeviceLimit()` automatically completes login if the resolved tier's `maxDevices` exceeds active sessions.
