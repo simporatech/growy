@@ -22,6 +22,7 @@ interface TransactionRowProps {
   convertedAmount: number;
   onEdit: () => void;
   onDelete: () => void;
+  onDefer?: () => void;
   onNavigateToLoan?: (loanId: string) => void;
   onNavigateToRecurring?: (recurringId: string) => void;
   onNavigateToDeferred?: (planId: string) => void;
@@ -36,6 +37,7 @@ export function TransactionRow({
   convertedAmount,
   onEdit,
   onDelete,
+  onDefer,
   onNavigateToLoan,
   onNavigateToRecurring,
   onNavigateToDeferred,
@@ -207,6 +209,20 @@ export function TransactionRow({
               <ArrowUpRight className="h-4 w-4" />
             </button>
           )}
+          {transaction.type === 'expense' &&
+            !transaction.deferredPlanId &&
+            !transaction.loanId &&
+            onDefer && (
+              <button
+                type="button"
+                onClick={onDefer}
+                aria-label={t('deferred.deferExpenseAction')}
+                title={t('deferred.deferExpenseAction')}
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-dynamic-accent/80 hover:bg-dynamic-accent-soft hover:text-dynamic-accent active:scale-95 transition-all"
+              >
+                <CalendarClock className="h-4 w-4" />
+              </button>
+            )}
           {!transaction.deferredPlanId && (
             <button
               type="button"

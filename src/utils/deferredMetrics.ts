@@ -242,6 +242,122 @@ export function createDeferredPlanBundle(input: CreateDeferredBundleInput): {
   return { plan, transactions };
 }
 
+export interface ConvertExpenseToDeferredInput {
+  originalTx: Transaction;
+  planId: string;
+  planName: string;
+  accountCurrency: string;
+  systemAccountId: string;
+  systemCurrency: string;
+  installmentCount: number;
+  frequency: DeferredFrequency;
+  customDays?: number;
+  installmentStartDate: string;
+  iconId: string;
+  color: string;
+  globalCurrency: string;
+  convertBetween: (amount: number, from: string, to: string) => number;
+  timeZone?: string;
+}
+
+/**
+ * Atomically converts a standalone Expense transaction into a DeferredPlan,
+ * replacing the original expense with a day-of-payment Deferred Initial Transfer
+ * (Source Account -> Deferred Balance System) and N child installments starting
+ * on `installmentStartDate`.
+ */
+export function convertExpenseToDeferredBundle(input: ConvertExpenseToDeferredInput): {
+  plan: DeferredPlan;
+  transactions: Transaction[];
+} {
+  const { originalTx } = input;
+  const nowIso = new Date().toISOString();
+  const todayStr = getTodayLocalDateString(input.timeZone);
+  const totalAmount = Number(originalTx.amount) || 0;
+
+  const plan: DeferredPlan = {
+    id: input.planId,
+    kind: 'expense',
+    name: input.planName.trim(),
+    totalAmount,
+    currency: input.accountCurrency,
+    accountId: originalTx.accountId,
+    categoryId: originalTx.categoryId,
+    installmentCount: input.installmentCount,
+    frequency: input.frequency,
+    customDays: input.frequency === 'custom' ? input.customDays : undefined,
+    startDate: input.installmentStartDate,
+    iconId: input.iconId,
+    color: input.color,
+    description: originalTx.description?.trim() || undefined,
+    createdAt: nowIso,
+  };
+
+  const totalInSystem =
+    input.accountCurrency === input.systemCurrency
+      ? totalAmount
+      : Number(
+          input.convertBetween(
+            totalAmount,
+            input.accountCurrency,
+            input.systemCurrency
+          ).toFixed(2)
+        );
+
+  const installmentAmounts = splitAmountIntoInstallments(totalInSystem, input.installmentCount);
+  const dates = computeInstallmentDates(
+    input.installmentStartDate,
+    input.installmentCount,
+    input.frequency,
+    input.customDays
+  );
+
+  const transactions: Transaction[] = [
+    {
+      id: `${plan.id}_init`,
+      type: 'transfer',
+      date: originalTx.date,
+      accountId: originalTx.accountId,
+      toAccountId: input.systemAccountId,
+      amount: totalAmount,
+      toAmount: totalInSystem,
+      deferredPlanId: plan.id,
+      isDeferredInitial: true,
+      excludeFromCashFlow: true,
+      status: 'applied',
+      description: input.planName.trim(),
+      createdAt: originalTx.createdAt || nowIso,
+    },
+  ];
+
+  for (let i = 0; i < input.installmentCount; i++) {
+    const amt = installmentAmounts[i];
+    const date = dates[i];
+    const isDue = date <= todayStr;
+    const globalSnap = Number(
+      input.convertBetween(amt, input.systemCurrency, input.globalCurrency).toFixed(2)
+    );
+    transactions.push({
+      id: `${plan.id}_inst_${i + 1}`,
+      type: 'expense',
+      date,
+      accountId: input.systemAccountId,
+      amount: amt,
+      categoryId: originalTx.categoryId,
+      globalAmountSnapshot: globalSnap,
+      snapshotCurrency: input.globalCurrency,
+      deferredPlanId: plan.id,
+      installmentIndex: i + 1,
+      installmentTotal: input.installmentCount,
+      status: isDue ? 'applied' : 'scheduled',
+      description: input.planName.trim(),
+      createdAt: nowIso,
+    });
+  }
+
+  return { plan, transactions };
+}
+
 export function materializeDueDeferredTransactions(
   transactions: Transaction[],
   timeZone?: string

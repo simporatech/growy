@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
+  CalendarClock,
   ChevronDown,
   Download,
   FileSpreadsheet,
@@ -27,6 +28,8 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
+import { isDeferredSystemAccount } from '../../utils/deferredMetrics';
+import { ConvertToDeferredModal } from './ConvertToDeferredModal';
 import {
   SortDirection,
   Transaction,
@@ -135,6 +138,7 @@ export function TransactionsView({
     addTransaction,
     updateTransaction,
     deleteTransaction,
+    convertExpenseToDeferredPlan,
     deleteDeferredPlan,
     updateUserPreferences,
   } = useAuth();
@@ -219,6 +223,28 @@ export function TransactionsView({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
+  const [deferringTx, setDeferringTx] = useState<Transaction | null>(null);
+  const [deferSuccessToast, setDeferSuccessToast] = useState(false);
+
+  useEffect(() => {
+    if (!deferSuccessToast) return;
+    const timer = window.setTimeout(() => setDeferSuccessToast(false), 4500);
+    return () => window.clearTimeout(timer);
+  }, [deferSuccessToast]);
+
+  const handleRequestDefer = (tx: Transaction) => {
+    if (limits.maxDeferred === 0) {
+      openUpgradeModal(t('billing.limit.deferredLocked'));
+      return;
+    }
+    if (!canCreate('deferred')) {
+      openUpgradeModal(
+        t('billing.limit.deferred').replace('{max}', String(limits.maxDeferred))
+      );
+      return;
+    }
+    setDeferringTx(tx);
+  };
 
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
@@ -829,6 +855,11 @@ export function TransactionsView({
                     const dst = tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined;
                     const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
                     const converted = convertToGlobal(tx.amount, src?.currency ?? 'USD');
+                    const canDeferTx =
+                      tx.type === 'expense' &&
+                      !tx.deferredPlanId &&
+                      !tx.loanId &&
+                      !(src && isDeferredSystemAccount(src));
                     return (
                       <TransactionRow
                         key={tx.id}
@@ -843,6 +874,7 @@ export function TransactionsView({
                           setModalOpen(true);
                         }}
                         onDelete={() => setDeletingTx(tx)}
+                        onDefer={canDeferTx ? () => handleRequestDefer(tx) : undefined}
                         onNavigateToLoan={onNavigateToLoan}
                         onNavigateToRecurring={onNavigateToRecurring}
                         onNavigateToDeferred={onNavigateToDeferred}
@@ -962,6 +994,34 @@ export function TransactionsView({
       </AnimatePresence>,
           document.body
         )}
+
+      <ConvertToDeferredModal
+        transaction={deferringTx}
+        sourceAccount={deferringTx ? accountMap.get(deferringTx.accountId) : undefined}
+        systemAccount={accounts.find((a) => isDeferredSystemAccount(a)) ?? null}
+        category={
+          deferringTx?.categoryId ? categoryMap.get(deferringTx.categoryId) : undefined
+        }
+        globalCurrency={globalCurrency}
+        convertBetween={convertBetween}
+        timeZone={user?.preferences.timezone}
+        onClose={() => setDeferringTx(null)}
+        onConfirm={(originalTxId, plan, generatedTxs) => {
+          convertExpenseToDeferredPlan(originalTxId, plan, generatedTxs);
+          setDeferringTx(null);
+          setDeferSuccessToast(true);
+        }}
+      />
+
+      {deferSuccessToast && (
+        <div
+          role="status"
+          className="fixed top-4 right-4 z-[130] max-w-sm flex items-center gap-3 rounded-2xl border border-[#97f2cc]/40 bg-[#333333]/95 backdrop-blur-xl px-4 py-3 text-xs font-medium text-white shadow-2xl"
+        >
+          <CalendarClock className="h-4 w-4 shrink-0 text-[#97f2cc]" />
+          <span className="leading-relaxed">{t('deferred.convertSuccessToast')}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -137,6 +137,11 @@ interface AuthContextValue {
     txs: Array<Omit<Transaction, 'id' | 'createdAt' | 'loanId'>>
   ) => void;
   addDeferredPlan: (plan: DeferredPlan, generatedTransactions: Transaction[]) => void;
+  convertExpenseToDeferredPlan: (
+    originalTxId: string,
+    plan: DeferredPlan,
+    generatedTransactions: Transaction[]
+  ) => void;
   deleteDeferredPlan: (planId: string) => void;
   restoreFromBackup: (rawJson: string) => Promise<UserProfile>;
   exportBackup: () => string;
@@ -1475,6 +1480,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const convertExpenseToDeferredPlan = useCallback(
+    (originalTxId: string, plan: DeferredPlan, generatedTransactions: Transaction[]) => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const nextData: UserFinancialData = {
+          ...prev.data,
+          deferredPlans: [plan, ...(prev.data.deferredPlans ?? [])],
+          transactions: [
+            ...generatedTransactions,
+            ...prev.data.transactions.filter((tx) => tx.id !== originalTxId),
+          ],
+        };
+        const updatedProfile: UserProfile = { ...prev, data: nextData };
+        const existing = readUserRecord(prev.id);
+        if (existing) {
+          writeUserRecord({ ...existing, data: nextData });
+        }
+        if (isSupabaseConfigured && supabase) {
+          void Promise.resolve(
+            supabase.from('deferred_plans').upsert({
+              id: plan.id,
+              user_id: prev.id,
+              kind: plan.kind,
+              name: plan.name,
+              total_amount: plan.totalAmount,
+              currency: plan.currency,
+              account_id: plan.accountId,
+              category_id: plan.categoryId ?? null,
+              installment_count: plan.installmentCount,
+              frequency: plan.frequency,
+              custom_days: plan.customDays ?? null,
+              start_date: plan.startDate,
+              created_at: plan.createdAt,
+            })
+          ).catch(() => {});
+        }
+        return updatedProfile;
+      });
+    },
+    []
+  );
+
   const deleteDeferredPlan = useCallback((planId: string) => {
     setUser((prev) => {
       if (!prev) return prev;
@@ -1905,6 +1952,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteLoan,
         recordLoanPayment,
         addDeferredPlan,
+        convertExpenseToDeferredPlan,
         deleteDeferredPlan,
         restoreFromBackup,
         exportBackup,

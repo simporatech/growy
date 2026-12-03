@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Convert Existing Expense to Deferred Plan (`ConvertToDeferredModal.tsx`, `TransactionsView.tsx`, `TransactionRow.tsx`, `deferredMetrics.ts`, `AuthContext.tsx`):**
+  - Added `"Defer Expense"` / `"Diferir gasto"` action on eligible standalone `Expense` transactions in `TransactionsView` (strictly excluded from `Income`, `Transfers`, `Loans`, system accounts, and existing deferred items), gated by the active subscription tier's `maxDeferred` quota.
+  - Built `ConvertToDeferredModal.tsx` with locked original expense summary, configurable installment count (`N`), frequency (`Monthly`, `Bi-weekly`, `Weekly`, `Quarterly`, `Custom days`), 1st installment start date, exact cent-remainder live preview, and an explicit **Irreversible Action Confirmation** step before executing.
+  - Implemented atomic `convertExpenseToDeferredBundle` + `convertExpenseToDeferredPlan` to replace the standalone expense with a day-of-payment Deferred Initial Transfer (`Source Account → Deferred Balance (System)`) and `N` child installments without distorting account balances.
 - **Overview Financial Projection Average Spending Rate (`overviewMetrics.ts`, `ProjectionChartCard.tsx`, `OverviewView.tsx`, `en.ts`, `es.ts`):**
   - Added `computeAverageSpendingMetrics` in `overviewMetrics.ts` to calculate the filtered period's real expense burn rate (including applied deferred expense installments, excluding internal/deferred initial transfers, converted to `baseCurrency`), dividing by elapsed days so far when the period includes today or total days when the period is in the past.
   - Added an **Average Spending** KPI bar inside `ProjectionChartCard.tsx` with a responsive `Day | Week | Month | Year` (`Día | Semana | Mes | Año`) unit selector (`1 / 7 / 30 / 365` multiplier, defaulting to `Day`) and dynamic elapsed/total-days basis subtitle.
