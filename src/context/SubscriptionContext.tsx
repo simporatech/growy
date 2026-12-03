@@ -106,7 +106,7 @@ function writeLocalAiQuota(userId: string, monthKey: string, used: number): void
 }
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
-  const { user, deviceLimitState, setCloudSyncAllowed } = useAuth();
+  const { user, deviceLimitState } = useAuth();
   const targetUserId = user?.id ?? deviceLimitState?.userId ?? null;
   const [row, setRow] = useState<UserSubscriptionRow | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -179,11 +179,6 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const graceActive = status === 'past_due' && graceDaysLeft !== null && graceDaysLeft > 0;
   const isEntitled = isLifetime || status === 'active' || status === 'trialing' || graceActive;
   const tier: PlanTier = isEntitled ? rawTier : 'free';
-
-  useEffect(() => {
-    if (isLoading || !user) return;
-    setCloudSyncAllowed(tier !== 'free');
-  }, [isLoading, user, tier, setCloudSyncAllowed]);
   const limits = useMemo(() => getPlanLimits(tier), [tier]);
   const canExport = tier !== 'free';
   const trialDaysLeft = useMemo(() => {

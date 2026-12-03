@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  Upload,
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -61,12 +60,11 @@ interface OverviewViewProps {
 }
 
 export function OverviewView({ onNavigate }: OverviewViewProps) {
-  const { user, addTransaction, importUserBackup, updateUserPreferences } = useAuth();
+  const { user, addTransaction, updateUserPreferences } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
   const { accentColor } = useTheme();
   const { locale, t } = useLanguage();
-  const { tier, status, isLifetime, canCreate, canExport, limits, openUpgradeModal } =
-    useSubscription();
+  const { canCreate, canExport, limits, openUpgradeModal } = useSubscription();
 
   const savedOverview = user?.preferences.viewFilters?.overview;
   const [periodValue, setPeriodValue] = useState<TimePeriodValue>({
@@ -75,8 +73,6 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
     customEnd: savedOverview?.customEnd,
   });
   const [txModalOpen, setTxModalOpen] = useState(false);
-  const [restoreFeedback, setRestoreFeedback] = useState<string | null>(null);
-  const backupFileInputRef = useRef<HTMLInputElement>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
@@ -488,67 +484,6 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
           </button>
         </div>
       </header>
-
-      {/* Free Local-Only Onboarding / Empty State JSON Backup Restore */}
-      {tier === 'free' &&
-        status !== 'trialing' &&
-        !isLifetime &&
-        accounts.filter((a) => !isDeferredSystemAccount(a)).length === 0 &&
-        transactions.length === 0 && (
-          <section className="glass-card border border-dynamic-accent/25 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5 min-w-0">
-              <div className="bg-dynamic-accent-soft border-dynamic-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border">
-                <Lock className="h-5 w-5 text-dynamic-accent" />
-              </div>
-              <div className="min-w-0 space-y-1">
-                <h2 className="font-display text-sm sm:text-base font-semibold text-white">
-                  {t('overview.freeLocalRestoreTitle')}
-                </h2>
-                <p className="text-xs text-[#B8B8BE] leading-relaxed">
-                  {t('overview.freeLocalRestoreDesc')}
-                </p>
-                {restoreFeedback && (
-                  <p className="text-xs font-medium text-coral">{restoreFeedback}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <input
-                ref={backupFileInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  const res = await importUserBackup(file);
-                  if (!res.ok) {
-                    setRestoreFeedback(t('settings.backupInvalidFile'));
-                  } else {
-                    setRestoreFeedback(null);
-                  }
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => backupFileInputRef.current?.click()}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-xs font-semibold text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all"
-              >
-                <Upload className="h-4 w-4 text-dynamic-accent shrink-0" />
-                <span>{t('settings.backupRestore')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openUpgradeModal(t('billing.limit.cloudSync'))}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-dynamic-accent/40 bg-dynamic-accent-subtle px-4 text-xs font-semibold text-dynamic-accent hover:opacity-90 active:scale-[0.98] transition-all"
-              >
-                <span>{t('billing.upgradeShort')}</span>
-              </button>
-            </div>
-          </section>
-        )}
 
       {/* 4 Hero KPI Bento Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

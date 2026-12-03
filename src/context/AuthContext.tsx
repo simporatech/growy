@@ -8,7 +8,6 @@ import {
 } from '../utils/cloudSync';
 import {
   UserDeviceSession,
-  fetchEffectivePlanEntitlement,
   fetchUserSessions,
   getOrCreateDeviceId,
   registerOrTouchDeviceSession,
@@ -30,7 +29,6 @@ import {
 import {
   convertDeferredSystemToBaseCurrency,
   ensureDeferredSystemAccount,
-  isDeferredSystemAccount,
   materializeDueDeferredTransactions,
 } from '../utils/deferredMetrics';
 import { detectUserEnvironment, formatDateYYYYMMDD } from '../utils/localeDetection';
@@ -88,7 +86,6 @@ interface AuthContextValue {
   user: UserProfile | null;
   isLoading: boolean;
   syncStatus: CloudSyncStatus;
-  setCloudSyncAllowed: (allowed: boolean) => void;
   signIn: (email: string, pin: string) => Promise<void>;
   createAccount: (input: CreateAccountInput) => Promise<void>;
   verifySignupOtp: (email: string, token: string) => Promise<void>;
@@ -291,43 +288,6 @@ function toPublicProfile(record: StoredUserRecord): UserProfile {
   };
 }
 
-function downloadBackupJsonForUser(profile: UserProfile): void {
-  if (typeof document === 'undefined') return;
-  const now = new Date();
-  const dateStamp = formatDateYYYYMMDD(now, profile.preferences.timezone);
-
-  const backupPayload = {
-    version: 1,
-    app: 'growy',
-    exportedAt: now.toISOString(),
-    profile: {
-      fullName: profile.fullName,
-      email: profile.email,
-      preferences: profile.preferences,
-    },
-    data: {
-      accounts: profile.data.accounts,
-      transactions: profile.data.transactions,
-      budgets: profile.data.budgets,
-      subscriptions: profile.data.subscriptions ?? [],
-      deferredPlans: profile.data.deferredPlans ?? [],
-      loans: profile.data.loans ?? [],
-    },
-  };
-
-  const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
-    type: 'application/json',
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `growy-backup-${dateStamp}.json`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 async function wipeBrowserLocalData(): Promise<void> {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -366,19 +326,6 @@ async function wipeBrowserLocalData(): Promise<void> {
   }
 }
 
-function hasLocalFinancialRecords(profile: UserProfile | null): boolean {
-  if (!profile) return false;
-  const { data } = profile;
-  return (
-    data.accounts.some((a) => !isDeferredSystemAccount(a)) ||
-    data.transactions.length > 0 ||
-    data.budgets.length > 0 ||
-    (data.subscriptions?.length ?? 0) > 0 ||
-    (data.deferredPlans?.length ?? 0) > 0 ||
-    (data.loans?.length ?? 0) > 0
-  );
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -402,7 +349,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dirtyRef = useRef(false);
   const debounceTimerRef = useRef<number | null>(null);
   const deviceCheckInFlightRef = useRef(false);
-  const cloudSyncAllowedRef = useRef<boolean>(false);
 
   latestUserRef.current = user;
 
@@ -411,18 +357,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    const isFreeLocal = !cloudSyncAllowedRef.current;
     dirtyRef.current = false;
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
     setDeviceLimitState(null);
-    setRemoteRevokedNotice(false);
+    setRemoteRevokedNotice(true);
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut({ scope: 'local' });
     }
-    if (isFreeLocal) {
-      await wipeBrowserLocalData();
-    }
+    await wipeBrowserLocalData();
   }, []);
 
   const enforceRemoteSessionValidity = useCallback(
@@ -441,11 +384,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const flushCloudSync = useCallback(async (profileOverride?: UserProfile | null) => {
     const target = profileOverride ?? latestUserRef.current;
     if (!isSupabaseConfigured || !supabase || !target) return;
-    if (!cloudSyncAllowedRef.current) {
-      dirtyRef.current = false;
-      setSyncStatus('local_only');
-      return;
-    }
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
@@ -464,15 +402,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const runCloudReconcile = useCallback(async (localProfile: UserProfile) => {
     if (!isSupabaseConfigured || !supabase) return;
+    setSyncStatus('syncing');
     try {
-      const ent = await fetchEffectivePlanEntitlement(localProfile.id);
-      cloudSyncAllowedRef.current = ent.cloudSyncAllowed;
-      if (!ent.cloudSyncAllowed) {
-        dirtyRef.current = false;
-        setSyncStatus('local_only');
-        return;
-      }
-      setSyncStatus('syncing');
       const valid = await enforceRemoteSessionValidity(localProfile.id);
       if (!valid) return;
       const res = await reconcileCloudAndLocal(localProfile);
@@ -654,12 +585,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (skipNextPushRef.current) {
       skipNextPushRef.current = false;
-      return;
-    }
-
-    if (!cloudSyncAllowedRef.current) {
-      dirtyRef.current = false;
-      setSyncStatus('local_only');
       return;
     }
 
@@ -1569,7 +1494,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           writeUserRecord({ ...existing, data: nextData });
         }
-        if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
+        if (isSupabaseConfigured && supabase) {
           void Promise.resolve(
             supabase.from('deferred_plans').upsert({
               id: plan.id,
@@ -1611,7 +1536,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           writeUserRecord({ ...existing, data: nextData });
         }
-        if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
+        if (isSupabaseConfigured && supabase) {
           void Promise.resolve(
             supabase.from('deferred_plans').upsert({
               id: plan.id,
@@ -1653,7 +1578,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (existing) {
         writeUserRecord({ ...existing, data: nextData });
       }
-      if (isSupabaseConfigured && supabase && cloudSyncAllowedRef.current) {
+      if (isSupabaseConfigured && supabase) {
         void Promise.resolve(
           supabase.from('deferred_plans').delete().eq('id', planId).eq('user_id', prev.id)
         ).catch(() => { });
@@ -1741,7 +1666,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const exportUserBackup = useCallback((): void => {
     if (!user) return;
-    downloadBackupJsonForUser(user);
+    const now = new Date();
+    const dateStamp = formatDateYYYYMMDD(now, user.preferences.timezone);
+
+    const backupPayload = {
+      version: 1,
+      app: 'growy',
+      exportedAt: now.toISOString(),
+      profile: {
+        fullName: user.fullName,
+        email: user.email,
+        preferences: user.preferences,
+      },
+      data: {
+        accounts: user.data.accounts,
+        transactions: user.data.transactions,
+        budgets: user.data.budgets,
+        subscriptions: user.data.subscriptions ?? [],
+        deferredPlans: user.data.deferredPlans ?? [],
+        loans: user.data.loans ?? [],
+      },
+    };
+
+    const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `growy-backup-${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [user]);
 
   const importUserBackup = useCallback(
@@ -1883,23 +1840,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    const currentProfile = latestUserRef.current;
-    const currentUserId = currentProfile?.id;
-    const isFreeLocal = !cloudSyncAllowedRef.current;
-
-    if (isFreeLocal && hasLocalFinancialRecords(currentProfile)) {
-      try {
-        downloadBackupJsonForUser(currentProfile!);
-        await new Promise((r) => window.setTimeout(r, 150));
-      } catch {
-        // Best-effort auto-backup on sign-out
-      }
+    const currentUserId = latestUserRef.current?.id;
+    if (dirtyRef.current) {
+      await flushCloudSync();
     }
-
-    if (!isFreeLocal && dirtyRef.current) {
-      void flushCloudSync();
-    }
-
     if (isSupabaseConfigured && supabase) {
       try {
         if (currentUserId) {
@@ -1909,28 +1853,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await supabase.auth.signOut({ scope: 'local' });
       }
     }
-
     localStorage.removeItem(SESSION_KEY);
-    if (isFreeLocal) {
-      await wipeBrowserLocalData();
-    }
+    await wipeBrowserLocalData();
     setUser(null);
     setDeviceLimitState(null);
   }, [flushCloudSync, activeDeviceId]);
-
-  const setCloudSyncAllowed = useCallback(
-    (allowed: boolean) => {
-      const wasAllowed = cloudSyncAllowedRef.current;
-      cloudSyncAllowedRef.current = allowed;
-      if (!allowed) {
-        dirtyRef.current = false;
-        setSyncStatus('local_only');
-      } else if (!wasAllowed && latestUserRef.current) {
-        void flushCloudSync(latestUserRef.current);
-      }
-    },
-    [flushCloudSync]
-  );
 
   const clearRemoteRevokedNotice = useCallback(() => {
     setRemoteRevokedNotice(false);
@@ -2035,7 +1962,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         syncStatus,
-        setCloudSyncAllowed,
         signIn,
         createAccount,
         verifySignupOtp,

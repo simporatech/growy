@@ -742,7 +742,6 @@ export const en = {
   'sync.syncing': 'Syncing...',
   'sync.offline': 'Offline · Local',
   'sync.localOnly': 'Local Only',
-  'sync.localOnlyTooltip': 'Free plan stores data strictly on this device. Upgrade to Plus or Pro for encrypted cloud sync.',
 
   // Active Devices & Session Management
   'devices.title': 'Active Devices',
@@ -759,12 +758,7 @@ export const en = {
   'devices.empty': 'No active cloud sessions found.',
   'devices.limitTitle': 'Device Limit Reached',
   'devices.limitSubtitle': 'You are already signed in on {n} device(s). Sign out a device below to continue on this one.',
-  'devices.freeLimitSubtitle': 'Your Free plan supports 1 device with local-only storage (no cloud sync).',
-  'devices.freeUpgradeShortCta': 'Upgrade for Cloud Sync',
-  'devices.remoteConfirmTitle': 'Sign Out Initial Device?',
-  'devices.remoteConfirmBody': 'Your Free plan does not sync data to the cloud. The only way to download your .json backup is by signing out directly from that device.',
-  'devices.remoteConfirmCheckbox': 'I understand that if I sign out the initial device remotely, I will lose any local data that wasn\'t backed up.',
-  'devices.remoteConfirmAgree': 'I agree',
+  'devices.upgradeMultiDeviceCta': 'Upgrade for Multi-Device',
   'devices.remoteSignedOutNotice': 'This session was signed out from another device.',
 
   // Billing, Plans & Legal
@@ -786,14 +780,8 @@ export const en = {
   'billing.feat.freeTx': '40 transactions per month',
   'billing.feat.freeBudgetsGoals': '10 budgets & 4 income goals',
   'billing.feat.freeAi': '5 Growy Intelligence questions / mo',
-  'billing.feat.freeDevices': '1 active device (Local-Only, no cloud sync)',
-  'billing.limit.cloudSync': 'Cloud sync & multi-device access are available on Growy Plus and Growy Pro.',
-  'auth.freeLogoutTitle': 'Download Local Backup Before Signing Out?',
-  'auth.freeLogoutBody': 'You are on the Free (Local-Only) plan. Your financial data is stored only on this device and is not synced to the cloud. We will automatically download a JSON backup file before signing you out so you do not lose your records.',
-  'auth.freeLogoutConfirmBtn': 'Download Backup & Sign Out',
-  'auth.freeLogoutUpgradeBtn': 'Upgrade for Cloud Sync',
-  'overview.freeLocalRestoreTitle': 'Free Plan · Local-Only Storage',
-  'overview.freeLocalRestoreDesc': 'Your data stays strictly on this device. Restore a previously downloaded JSON backup file anytime, or upgrade for automatic cloud sync.',
+  'billing.feat.freeDevices': '1 simultaneous device · Cloud Sync included',
+  'billing.limit.devices': 'Multi-device simultaneous sessions are available on Growy Plus and Growy Pro.',
   'billing.feat.plusAccounts': 'Up to 8 accounts',
   'billing.feat.plusTx': '300 transactions per month',
   'billing.feat.plusBudgetsGoals': '25 budgets & 10 income goals',

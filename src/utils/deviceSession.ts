@@ -126,19 +126,12 @@ export async function fetchUserSessions(userId: string): Promise<UserDeviceSessi
   return data as UserDeviceSession[];
 }
 
-export async function fetchEffectivePlanEntitlement(userId: string): Promise<{
+export async function fetchEffectiveMaxDevices(userId: string): Promise<{
   maxDevices: number;
-  cloudSyncAllowed: boolean;
-  effectiveTier: PlanTier;
   resolved: boolean;
 }> {
   if (!isSupabaseConfigured || !supabase) {
-    return {
-      maxDevices: getPlanLimits('free').maxDevices,
-      cloudSyncAllowed: false,
-      effectiveTier: 'free',
-      resolved: true,
-    };
+    return { maxDevices: getPlanLimits('free').maxDevices, resolved: true };
   }
   const { data, error } = await supabase
     .from('user_subscriptions')
@@ -153,29 +146,14 @@ export async function fetchEffectivePlanEntitlement(userId: string): Promise<{
     }>();
 
   if (error) {
-    // Fail-open on device limit when subscription lookup transiently fails so paid/trial/lifetime users are not falsely blocked
-    return {
-      maxDevices: getPlanLimits('pro').maxDevices,
-      cloudSyncAllowed: false,
-      effectiveTier: 'pro',
-      resolved: false,
-    };
+    // Fail-open when subscription lookup transiently fails so paid/trial/lifetime users are not falsely blocked
+    return { maxDevices: getPlanLimits('pro').maxDevices, resolved: false };
   }
   if (!data) {
-    return {
-      maxDevices: getPlanLimits('free').maxDevices,
-      cloudSyncAllowed: false,
-      effectiveTier: 'free',
-      resolved: true,
-    };
+    return { maxDevices: getPlanLimits('free').maxDevices, resolved: true };
   }
   if (data.is_lifetime || data.paddle_subscription_id?.startsWith('lifetime_')) {
-    return {
-      maxDevices: getPlanLimits('pro').maxDevices,
-      cloudSyncAllowed: true,
-      effectiveTier: 'pro',
-      resolved: true,
-    };
+    return { maxDevices: getPlanLimits('pro').maxDevices, resolved: true };
   }
   const graceActive =
     data.status === 'past_due' &&
@@ -185,20 +163,7 @@ export async function fetchEffectivePlanEntitlement(userId: string): Promise<{
     data.status === 'active' || data.status === 'trialing' || graceActive
       ? data.plan_tier
       : 'free';
-  return {
-    maxDevices: getPlanLimits(activeTier).maxDevices,
-    cloudSyncAllowed: activeTier !== 'free',
-    effectiveTier: activeTier,
-    resolved: true,
-  };
-}
-
-export async function fetchEffectiveMaxDevices(userId: string): Promise<{
-  maxDevices: number;
-  resolved: boolean;
-}> {
-  const ent = await fetchEffectivePlanEntitlement(userId);
-  return { maxDevices: ent.maxDevices, resolved: ent.resolved };
+  return { maxDevices: getPlanLimits(activeTier).maxDevices, resolved: true };
 }
 
 export async function registerOrTouchDeviceSession(userId: string): Promise<{

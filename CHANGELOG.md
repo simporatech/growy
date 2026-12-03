@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Restore Full Cloud Sync Across All Plans (Including Free `1`-Device Limit) (`AuthContext.tsx`, `SubscriptionContext.tsx`, `DeviceLimitModal.tsx`, `AppShell.tsx`, `OverviewView.tsx`):**
+  - Re-enabled full Supabase cloud sync (`user_vaults` & `deferred_plans`) for Free plan users and restored the standard `Synced` status indicator in `AppShell.tsx`.
+  - Removed automatic JSON backup download on logout, the logout backup modal, the `OverviewView` local-only restore banner, and the secondary `DeviceLimitModal` confirmation/data-loss warnings; kept clean local browser storage purge (`wipeBrowserLocalData()`) on sign-out and remote revocation.
+  - Kept the Free plan `1` simultaneous device limit (`maxDevices: 1`) and `isLoadingSubscription` race-condition guard, with a minimal `DeviceLimitModal` (`1 / 1` badge, direct `Sign out`, and `Upgrade for Multi-Device` CTA) and updated Pricing comparison copy (`1 simultaneous device · Cloud Sync included`).
 - **Two-Step Free Device Limit Confirmation & Clean Remote Revocation (`DeviceLimitModal.tsx`, `AuthContext.tsx`):**
   - Refined `DeviceLimitModal.tsx` into a two-step modal flow for Free (`1 / 1`) accounts: Modal 1 shows the clean device card + `Upgrade for Cloud Sync` / `Sign Out` footer; clicking `Sign out` on the active device opens Modal 2 explaining that `.json` backups can only be downloaded from that device, requiring the acknowledgment checkbox before enabling `I agree` (`Estoy de acuerdo`).
   - Updated `handleRemoteRevocation` in `AuthContext.tsx` so when the initial Free device is signed out remotely, it skips background downloads and error banners, wipes `localStorage`/`sessionStorage`/`IndexedDB`, and returns cleanly to the Sign In screen (while manual `Sign Out` continues to auto-download `growy-backup-YYYY-MM-DD.json` first).
