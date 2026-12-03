@@ -80,7 +80,7 @@ export function BudgetCard({
         <div className="flex items-center gap-3 min-w-0">
           <CategoryIconBadge iconId={category.iconId} color={category.color} size="md" />
           <div className="min-w-0">
-            <h3 className="truncate font-display text-lg font-semibold text-white">
+            <h3 className="font-display text-lg font-semibold text-white line-clamp-2 break-words">
               {category.name || t('categoryModal.namePlaceholder')}
             </h3>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -167,31 +167,31 @@ export function BudgetCard({
       </div>
 
       {/* Financial Breakdown */}
-      <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/[0.08]">
-        <div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3 border-t border-white/[0.08]">
+        <div className="min-w-0">
           <p className="text-[13px] text-[#B8B8BE]">
             {category.kind === 'expense' ? t('budgets.budgetLabel') : t('budgets.goalLabel')}
           </p>
-          <p className="mt-0.5 font-display text-sm font-semibold text-white tabular-nums truncate">
+          <p className="mt-0.5 font-display text-sm font-semibold text-white tabular-nums whitespace-nowrap">
             {formatCurrencyAmount(metrics.target, globalCurrency)}
           </p>
         </div>
-        <div>
+        <div className="min-w-0 text-right sm:text-left">
           <p className="text-[13px] text-[#B8B8BE]">
             {category.kind === 'expense' ? t('budgets.spent') : t('budgets.earned')}
           </p>
           <p
-            className={`mt-0.5 font-display text-sm font-semibold tabular-nums truncate ${
+            className={`mt-0.5 font-display text-sm font-semibold tabular-nums whitespace-nowrap ${
               isExpenseExceeded ? 'text-coral' : 'text-white'
             }`}
           >
             {formatCurrencyAmount(metrics.actual, globalCurrency)}
           </p>
         </div>
-        <div className="text-right">
+        <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:block sm:text-right border-t border-white/[0.06] pt-2 sm:border-t-0 sm:pt-0">
           <p className="text-[13px] text-[#B8B8BE]">{remainingLabel}</p>
           <p
-            className={`mt-0.5 font-display text-sm font-semibold tabular-nums truncate ${
+            className={`mt-0.5 font-display text-sm font-semibold tabular-nums whitespace-nowrap ${
               isExpenseExceeded
                 ? 'text-coral'
                 : isIncomeDone

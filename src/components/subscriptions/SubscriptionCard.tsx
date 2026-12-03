@@ -135,7 +135,7 @@ export function SubscriptionCard({
         <div className="flex items-center gap-3.5 min-w-0">
           <CategoryIconBadge iconId={subscription.iconId} color={subscription.color} size="lg" />
           <div className="min-w-0">
-            <h3 className="font-display text-lg font-bold text-white truncate">
+            <h3 className="font-display text-lg font-bold text-white line-clamp-2 break-words">
               {subscription.name}
             </h3>
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-[#B8B8BE]">

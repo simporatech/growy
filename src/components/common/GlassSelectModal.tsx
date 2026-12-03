@@ -174,7 +174,7 @@ export function GlassSelectModal({
             </div>
 
             {/* Scrollable Options */}
-            <div className="flex-1 max-h-[55vh] overflow-y-auto custom-scrollbar p-3 sm:p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4">
               {filteredOptions.length === 0 ? (
                 <p className="py-10 text-center text-sm text-[#B8B8BE]">{emptyText}</p>
               ) : layout === 'grid' ? (

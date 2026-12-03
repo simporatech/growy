@@ -134,7 +134,7 @@ export function AccountCard({
             size="md"
           />
           <div className="min-w-0">
-            <h3 className="truncate font-display text-lg font-semibold text-white">
+            <h3 className="font-display text-lg font-semibold text-white line-clamp-2 break-words">
               {account.name || t('accountModal.namePlaceholder')}
             </h3>
             <p className="text-[13px] text-[#B8B8BE] truncate">

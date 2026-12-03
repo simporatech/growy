@@ -443,9 +443,9 @@ export function BudgetsView() {
             <p className="mt-1 text-sm text-[#B8B8BE]">{t('placeholder.budgetsDesc')}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
             {/* Export Dropdown */}
-            <div ref={exportMenuRef} className="relative">
+            <div ref={exportMenuRef} className="relative w-full sm:w-auto">
               <button
                 type="button"
                 disabled={filteredAndSorted.length === 0}

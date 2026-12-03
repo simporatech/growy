@@ -70,12 +70,12 @@ export function TransactionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-      className={`group flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 hover:bg-white/[0.03] transition-colors ${
+      className={`group flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 py-3.5 sm:px-5 hover:bg-white/[0.03] transition-colors ${
         transaction.status === 'scheduled' ? 'opacity-75' : ''
       }`}
     >
       {/* Left: Icon + Title + Metadata */}
-      <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+      <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
         {isTransfer ? (
           <div className="bg-dynamic-accent-soft border-dynamic-accent text-dynamic-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border">
             <ArrowLeftRight className="h-5 w-5" />
@@ -92,8 +92,8 @@ export function TransactionRow({
           />
         )}
 
-        <div className="min-w-0">
-          <p className="truncate text-sm sm:text-[15px] font-medium text-white">{title}</p>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 break-words text-sm sm:text-[15px] font-medium text-white">{title}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#B8B8BE]">
             {!isTransfer && sourceAccount && (
               <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[12px] font-medium text-white/85">
@@ -135,7 +135,7 @@ export function TransactionRow({
               </span>
             )}
             {transaction.description && (
-              <span className="truncate max-w-[240px] sm:max-w-[340px]">
+              <span className="line-clamp-2 sm:truncate max-w-full sm:max-w-[340px]">
                 {transaction.description}
               </span>
             )}
@@ -144,10 +144,10 @@ export function TransactionRow({
       </div>
 
       {/* Right: Amount + Actions */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        <div className="text-right">
+      <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0 pl-14 sm:pl-0">
+        <div className="text-left sm:text-right">
           {isCrossCurrencyTransfer ? (
-            <p className="font-display text-sm sm:text-base font-semibold text-white tabular-nums">
+            <p className="font-display text-sm sm:text-base font-semibold text-white tabular-nums whitespace-nowrap">
               <span>{formatCurrencyAmount(transaction.amount, srcCurrency)}</span>
               <span className="mx-1.5 text-[#B8B8BE]">→</span>
               <span className="text-dynamic-accent">
@@ -156,7 +156,7 @@ export function TransactionRow({
             </p>
           ) : (
             <p
-              className={`font-display text-sm sm:text-base font-semibold tabular-nums ${
+              className={`font-display text-sm sm:text-base font-semibold tabular-nums whitespace-nowrap ${
                 transaction.type === 'expense'
                   ? 'text-coral'
                   : transaction.type === 'income'

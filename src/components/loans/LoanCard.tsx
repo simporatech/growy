@@ -108,7 +108,7 @@ export function LoanCard({
         <div className="flex items-center gap-3.5 min-w-0">
           <CategoryIconBadge iconId={displayIconId} color={displayColor} size="lg" />
           <div className="min-w-0">
-            <h3 className="font-display text-lg font-bold text-white truncate">{loan.title}</h3>
+            <h3 className="font-display text-lg font-bold text-white line-clamp-2 break-words">{loan.title}</h3>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <span
                 className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${directionBadgeClass}`}

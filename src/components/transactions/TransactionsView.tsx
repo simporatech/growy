@@ -549,8 +549,8 @@ export function TransactionsView({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div ref={exportMenuRef} className="relative">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
+            <div ref={exportMenuRef} className="relative w-full sm:w-auto">
               <button
                 type="button"
                 disabled={filteredAndSortedTransactions.length === 0}

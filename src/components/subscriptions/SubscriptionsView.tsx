@@ -502,9 +502,9 @@ export function SubscriptionsView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 self-start lg:self-center">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto self-start lg:self-center">
             {filteredAndSorted.length > 0 && (
-              <div ref={exportMenuRef} className="relative">
+              <div ref={exportMenuRef} className="relative w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {

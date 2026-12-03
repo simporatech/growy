@@ -484,9 +484,9 @@ export function AccountsView() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
             {/* Export Dropdown */}
-            <div ref={exportMenuRef} className="relative">
+            <div ref={exportMenuRef} className="relative w-full sm:w-auto">
               <button
                 type="button"
                 disabled={filteredAndSortedAccounts.length === 0}
@@ -925,7 +925,7 @@ export function AccountsView() {
               exit={{ opacity: 0, scale: 0.96, y: 24 }}
               transition={{ type: 'spring', stiffness: 400, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-card w-full sm:max-w-lg max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden"
+              className="glass-card w-full sm:max-w-lg max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0"
             >
               <div className="sm:hidden mx-auto mt-3 h-1.5 w-10 rounded-full bg-white/20 shrink-0" />
               <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-white/[0.08] shrink-0">

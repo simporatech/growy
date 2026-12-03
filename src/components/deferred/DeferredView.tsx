@@ -478,9 +478,9 @@ export function DeferredView({
             <p className="mt-1.5 text-sm text-[#B8B8BE] max-w-2xl">{t('deferred.subtitle')}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
             {/* Export Dropdown */}
-            <div ref={exportMenuRef} className="relative">
+            <div ref={exportMenuRef} className="relative w-full sm:w-auto">
               <button
                 type="button"
                 disabled={filteredPlans.length === 0}
@@ -751,7 +751,7 @@ export function DeferredView({
                     <CategoryIconBadge iconId={plan.iconId} color={plan.color} size="md" />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-display text-base font-semibold text-white truncate">
+                        <h3 className="font-display text-base font-semibold text-white line-clamp-2 break-words">
                           {plan.name}
                         </h3>
                         <span
