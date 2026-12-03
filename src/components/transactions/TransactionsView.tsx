@@ -162,7 +162,7 @@ export function TransactionsView({
   const [accountFilter, setAccountFilter] = useState(savedTxFilters?.accountFilter ?? 'all');
   const [categoryFilter, setCategoryFilter] = useState(savedTxFilters?.categoryFilter ?? 'all');
   const [periodValue, setPeriodValue] = useState<TimePeriodValue>({
-    preset: normalizeLegacyPeriodPreset(savedTxFilters?.periodFilter, 'all_time'),
+    preset: normalizeLegacyPeriodPreset(savedTxFilters?.periodFilter, 'this_month'),
     customStart: savedTxFilters?.customStart,
     customEnd: savedTxFilters?.customEnd,
   });
@@ -428,14 +428,14 @@ export function TransactionsView({
     typeFilter !== 'all' ||
     accountFilter !== 'all' ||
     categoryFilter !== 'all' ||
-    periodValue.preset !== 'all_time';
+    periodValue.preset !== 'this_month';
 
   const resetFilters = () => {
     setSearchQuery('');
     setTypeFilter('all');
     setAccountFilter('all');
     setCategoryFilter('all');
-    setPeriodValue({ preset: 'all_time' });
+    setPeriodValue({ preset: 'this_month' });
   };
 
   const buildExportContext = (): ExportTransactionsContext => {
@@ -720,7 +720,7 @@ export function TransactionsView({
                 <TimePeriodFilter
                   value={periodValue}
                   onChange={setPeriodValue}
-                  defaultPreset="all_time"
+                  defaultPreset="this_month"
                 />
               </div>
 

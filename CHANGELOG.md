@@ -3,6 +3,7 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Transactions Default Period (`this_month`):** Updated `TransactionsView.tsx` default time-period filter and reset state from `all_time` to `this_month` (`Este mes`), while keeping `date` desc default sort (`name` asc everywhere else).
 - **Universal Page Header, Export & Filter Bar Standard Across All Views:**
   - Standardized the top `glass-card` header (`p-6 sm:p-7 rounded-3xl`, left title/subtitle/quota pill, right `Export` button + `#97f2cc` primary CTA) across `OverviewView`, `AccountsView`, `TransactionsView`, `BudgetsView`, `SubscriptionsView`, `DeferredView`, `LoansView`, `GrowyIntelligenceView`, and `SettingsView`.
   - Created `src/utils/exportDeferred.ts` (Excel & PDF export of filtered deferred plans) and wired `Export` buttons into `DeferredView`, `OverviewView`, `GrowyIntelligenceView`, and `SettingsView`.
