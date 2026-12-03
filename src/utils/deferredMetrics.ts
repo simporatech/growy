@@ -336,3 +336,103 @@ export function getDeferredSystemBreakdown(
 
   return { prepaidExpensesRemaining, unearnedIncomePending };
 }
+
+/**
+ * Rebinds `sys_deferred_balance` to `targetCurrency` and converts all system-account
+ * deferred transaction amounts from the previous system currency to `targetCurrency`
+ * using Growy's active FX converter, preserving exact cent totals per plan.
+ */
+export function convertDeferredSystemToBaseCurrency(
+  accounts: Account[],
+  transactions: Transaction[],
+  targetCurrency: string,
+  convertBetween: (amount: number, from: string, to: string) => number
+): { accounts: Account[]; transactions: Transaction[]; changed: boolean } {
+  const sysAccount = accounts.find((a) => isDeferredSystemAccount(a));
+  if (!sysAccount) {
+    return { accounts, transactions, changed: false };
+  }
+
+  const prevCurrency = sysAccount.currency || 'USD';
+  if (!targetCurrency || prevCurrency === targetCurrency) {
+    return { accounts, transactions, changed: false };
+  }
+
+  const round2 = (val: number) => Math.round(val * 100) / 100;
+  const convertAmt = (val: number) =>
+    round2(convertBetween(Number(val) || 0, prevCurrency, targetCurrency));
+
+  const nextAccounts = accounts.map((acc) =>
+    isDeferredSystemAccount(acc) ? { ...acc, currency: targetCurrency } : acc
+  );
+
+  // Track converted initial totals and non-final installment sums per plan to avoid 1-cent drift
+  const planConvertedTotal = new Map<string, number>();
+  const planNonFinalSum = new Map<string, number>();
+
+  for (const tx of transactions) {
+    if (!tx.deferredPlanId) continue;
+    if (tx.type === 'transfer' && tx.toAccountId === sysAccount.id) {
+      planConvertedTotal.set(tx.deferredPlanId, convertAmt(tx.toAmount ?? tx.amount));
+    } else if (tx.isDeferredInitial && tx.accountId === sysAccount.id) {
+      planConvertedTotal.set(tx.deferredPlanId, convertAmt(tx.amount));
+    }
+  }
+
+  // First pass: convert non-final installments and accumulate their sums per plan
+  const convertedMap = new Map<string, number>();
+  for (const tx of transactions) {
+    if (tx.accountId !== sysAccount.id || tx.isDeferredInitial || !tx.deferredPlanId) continue;
+    const isFinal =
+      typeof tx.installmentIndex === 'number' &&
+      typeof tx.installmentTotal === 'number' &&
+      tx.installmentIndex === tx.installmentTotal;
+    if (!isFinal) {
+      const converted = convertAmt(tx.amount);
+      convertedMap.set(tx.id, converted);
+      planNonFinalSum.set(
+        tx.deferredPlanId,
+        round2((planNonFinalSum.get(tx.deferredPlanId) ?? 0) + converted)
+      );
+    }
+  }
+
+  const nextTransactions = transactions.map((tx) => {
+    if (tx.type === 'transfer' && tx.toAccountId === sysAccount.id) {
+      const nextToAmount = convertAmt(tx.toAmount ?? tx.amount);
+      return { ...tx, toAmount: nextToAmount };
+    }
+
+    if (tx.accountId === sysAccount.id) {
+      if (tx.isDeferredInitial) {
+        return { ...tx, amount: convertAmt(tx.amount) };
+      }
+
+      const isFinal =
+        typeof tx.installmentIndex === 'number' &&
+        typeof tx.installmentTotal === 'number' &&
+        tx.installmentIndex === tx.installmentTotal;
+
+      let nextAmount: number;
+      if (isFinal && tx.deferredPlanId && planConvertedTotal.has(tx.deferredPlanId)) {
+        const total = planConvertedTotal.get(tx.deferredPlanId) ?? 0;
+        const priorSum = planNonFinalSum.get(tx.deferredPlanId) ?? 0;
+        nextAmount = Math.max(0, round2(total - priorSum));
+      } else {
+        nextAmount = convertedMap.get(tx.id) ?? convertAmt(tx.amount);
+      }
+
+      return {
+        ...tx,
+        amount: nextAmount,
+        globalAmountSnapshot: nextAmount,
+        snapshotCurrency: targetCurrency,
+      };
+    }
+
+    return tx;
+  });
+
+  return { accounts: nextAccounts, transactions: nextTransactions, changed: true };
+}
+

@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-03
+- **Dynamic Base Currency Binding & FX Conversion for `Deferred Balance (System)` (`deferredMetrics.ts`, `AuthContext.tsx`, `CurrencyContext.tsx`):**
+  - Added `convertDeferredSystemToBaseCurrency` in `deferredMetrics.ts` to rebind `sys_deferred_balance.currency` to the active `baseCurrency` and convert all system-account deferred transaction amounts (`_init.toAmount`, `_init_sys.amount`, and `_inst_k.amount`) using Growy's Live FX rates with exact cent reconciliation on each plan's final installment.
+  - Wired `syncBaseCurrencyAndConvertDeferred` in `AuthContext.tsx` and `CurrencyContext.tsx` so switching primary currency in Settings (or loading an existing vault whose `sys_deferred_balance.currency` differs from `baseCurrency`) automatically updates the system account badge, formatted symbols, converted balance, and `Prepaid / Unearned` breakdown without distorting `True Net Worth`.
 - **In-App Forgot Password / 6-Digit Recovery OTP Flow (`AuthContext.tsx`, `AuthScreen.tsx`, `App.tsx`, `en.ts`, `es.ts`):**
   - Added a 3-step in-app password recovery flow in `AuthScreen.tsx`: (1) `"Forgot password?"` link on Sign In pre-filling email and calling `supabase.auth.resetPasswordForEmail(email)`, (2) 6-digit recovery OTP verification (`verifyOtp({ email, token, type: 'recovery' })`) with auto-advance, paste, auto-submit, and 60s resend cooldown, and (3) `"Create new password"` form with show/hide toggles, length & match validation, and `updateUser({ password })`.
   - Updated `AuthContext.tsx` with `recoveryPendingRef` and `PASSWORD_RECOVERY` handling in `onAuthStateChange` so verifying a recovery OTP transitions to Step 3 instead of bypassing password entry, then logs the user straight into Growy with a `#97f2cc` success toast in `App.tsx`.

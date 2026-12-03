@@ -27,6 +27,7 @@ import {
   ViewFiltersPreferences,
 } from '../types/finance';
 import {
+  convertDeferredSystemToBaseCurrency,
   ensureDeferredSystemAccount,
   materializeDueDeferredTransactions,
 } from '../utils/deferredMetrics';
@@ -97,6 +98,10 @@ interface AuthContextValue {
   completePasswordRecovery: (newPassword: string) => Promise<void>;
   cancelPasswordRecovery: () => Promise<void>;
   updateUserPreferences: (partialPrefs: Partial<UserPreferences>) => void;
+  syncBaseCurrencyAndConvertDeferred: (
+    nextCurrency: string,
+    convertBetween: (amount: number, from: string, to: string) => number
+  ) => void;
   addFinancialAccount: (account: Omit<Account, 'id' | 'createdAt'>) => Account;
   updateFinancialAccount: (id: string, updates: Partial<Omit<Account, 'id' | 'createdAt'>>) => void;
   deleteFinancialAccount: (id: string) => void;
@@ -956,6 +961,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return updatedProfile;
     });
   }, []);
+
+  const syncBaseCurrencyAndConvertDeferred = useCallback(
+    (
+      nextCurrency: string,
+      convertBetween: (amount: number, from: string, to: string) => number
+    ) => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const converted = convertDeferredSystemToBaseCurrency(
+          prev.data.accounts,
+          prev.data.transactions,
+          nextCurrency,
+          convertBetween
+        );
+        const currencyChanged = prev.preferences.currency !== nextCurrency;
+        if (!currencyChanged && !converted.changed) return prev;
+
+        const nextPreferences: UserPreferences = {
+          ...prev.preferences,
+          currency: nextCurrency,
+        };
+        const nextData: UserFinancialData = converted.changed
+          ? {
+              ...prev.data,
+              accounts: converted.accounts,
+              transactions: converted.transactions,
+            }
+          : prev.data;
+
+        const updatedProfile: UserProfile = {
+          ...prev,
+          preferences: nextPreferences,
+          data: nextData,
+        };
+
+        const existing = readUserRecord(prev.id);
+        if (existing) {
+          writeUserRecord({
+            ...existing,
+            preferences: nextPreferences,
+            data: nextData,
+          });
+        }
+        return updatedProfile;
+      });
+    },
+    []
+  );
 
   const addFinancialAccount = useCallback(
     (input: Omit<Account, 'id' | 'createdAt'>): Account => {
@@ -1833,6 +1886,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         completePasswordRecovery,
         cancelPasswordRecovery,
         updateUserPreferences,
+        syncBaseCurrencyAndConvertDeferred,
         addFinancialAccount,
         updateFinancialAccount,
         deleteFinancialAccount,

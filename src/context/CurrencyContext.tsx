@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
+import { isDeferredSystemAccount } from '../utils/deferredMetrics';
 import { detectUserEnvironment } from '../utils/localeDetection';
 
 export interface CurrencyMeta {
@@ -110,7 +111,7 @@ async function fetchUsdRates(): Promise<Record<string, number>> {
 }
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
-  const { user, updateUserPreferences } = useAuth();
+  const { user, syncBaseCurrencyAndConvertDeferred } = useAuth();
   const [currency, setCurrencyState] = useState<string>(() => detectUserEnvironment().currency);
 
   const initialCache = readCachedRates();
@@ -179,17 +180,6 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshRates]);
 
-  const setCurrency = useCallback(
-    (code: string) => {
-      if (!SUPPORTED_CODES.has(code)) return;
-      setCurrencyState(code);
-      if (user) {
-        updateUserPreferences({ currency: code });
-      }
-    },
-    [user, updateUserPreferences]
-  );
-
   const getRateFor = useCallback(
     (code: string): number => {
       if (code === 'USD') return 1;
@@ -197,13 +187,6 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       return typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? rate : 1;
     },
     [rates]
-  );
-
-  const convertFromUSD = useCallback(
-    (amountInUSD: number): number => {
-      return amountInUSD * getRateFor(currency);
-    },
-    [currency, getRateFor]
   );
 
   const convertBetween = useCallback(
@@ -214,6 +197,37 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       const toRate = getRateFor(target);
       const amountInUSD = fromCurrency === 'USD' ? amount : amount / fromRate;
       return target === 'USD' ? amountInUSD : amountInUSD * toRate;
+    },
+    [currency, getRateFor]
+  );
+
+  const setCurrency = useCallback(
+    (code: string) => {
+      if (!SUPPORTED_CODES.has(code)) return;
+      setCurrencyState(code);
+      if (user) {
+        syncBaseCurrencyAndConvertDeferred(code, (amount, from, to) =>
+          convertBetween(amount, from, to)
+        );
+      }
+    },
+    [user, syncBaseCurrencyAndConvertDeferred, convertBetween]
+  );
+
+  // Ensure Deferred Balance (System) stays bound & converted to active baseCurrency once FX rates are loaded
+  useEffect(() => {
+    if (!user || Object.keys(rates).length === 0) return;
+    const sysAccount = user.data.accounts.find((acc) => isDeferredSystemAccount(acc));
+    if (sysAccount && sysAccount.currency !== currency) {
+      syncBaseCurrencyAndConvertDeferred(currency, (amount, from, to) =>
+        convertBetween(amount, from, to)
+      );
+    }
+  }, [user, rates, currency, syncBaseCurrencyAndConvertDeferred, convertBetween]);
+
+  const convertFromUSD = useCallback(
+    (amountInUSD: number): number => {
+      return amountInUSD * getRateFor(currency);
     },
     [currency, getRateFor]
   );
