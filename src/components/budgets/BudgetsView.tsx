@@ -472,6 +472,7 @@ export function BudgetsView() {
 
             <button
               type="button"
+              data-tour="budgets-cta"
               onClick={openCreateCategoryModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
@@ -740,6 +741,7 @@ export function BudgetsView() {
             </p>
             <button
               type="button"
+              data-tour="budgets-cta"
               onClick={openCreateCategoryModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"

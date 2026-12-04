@@ -32,6 +32,7 @@ import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscrip
 import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
+import { GuidedTour } from '../common/GuidedTour';
 import { AdminPanelView } from '../admin/AdminPanelView';
 import { DeferredView } from '../deferred/DeferredView';
 import { GrowyIntelligenceView } from '../intelligence/GrowyIntelligenceView';
@@ -1093,6 +1094,8 @@ export function AppShell() {
           onViewTransactions={() => setActiveTab('transactions')}
           onDismiss={() => setAutoBillingResult(null)}
         />
+
+        <GuidedTour activeTab={activeTab} onNavigate={setActiveTab} />
       </div>
     </MotionConfig>
   );

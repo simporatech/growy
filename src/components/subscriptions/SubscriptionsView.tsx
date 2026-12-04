@@ -452,7 +452,10 @@ export function SubscriptionsView({
   return (
     <div className="space-y-6">
       {/* Top Summary Header */}
-      <section className="glass-card relative z-30 p-6 sm:p-7 rounded-3xl space-y-6">
+      <section
+        data-tour="subscriptions-header"
+        className="glass-card relative z-30 p-6 sm:p-7 rounded-3xl space-y-6"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">

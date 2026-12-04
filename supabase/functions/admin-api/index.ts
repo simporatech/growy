@@ -253,6 +253,9 @@ Deno.serve(async (req) => {
         status,
         isLifetime,
         isSuperAdmin,
+        completedTours: Array.isArray(sub.completed_tours)
+          ? sub.completed_tours.filter((item): item is string => typeof item === 'string')
+          : [],
         trialEndsAt: typeof sub.trial_ends_at === 'string' ? sub.trial_ends_at : null,
         currentPeriodEnd:
           typeof sub.current_period_end === 'string' ? sub.current_period_end : null,
@@ -432,6 +435,20 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: true });
   }
 
+  if (action === 'reset_user_tour') {
+    const { error } = await supabaseAdmin
+      .from('user_subscriptions')
+      .upsert(
+        {
+          user_id: targetUserId,
+          completed_tours: [],
+        },
+        { onConflict: 'user_id' }
+      );
+    if (error) return jsonResponse({ error: error.message }, 500);
+    return jsonResponse({ ok: true });
+  }
+
   if (action === 'delete_user') {
     if (targetUserId === caller.id) {
       return jsonResponse({ error: 'Cannot delete your own Super Admin account' }, 400);
@@ -461,3 +478,4 @@ Deno.serve(async (req) => {
 
   return jsonResponse({ error: `Unknown action: ${action}` }, 400);
 });
+

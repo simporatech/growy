@@ -354,3 +354,43 @@ $$;
 revoke all on function public.get_admin_db_stats() from public, anon, authenticated;
 grant execute on function public.get_admin_db_stats() to service_role;
 
+-- Interactive Product Onboarding & Upgrade Tours
+alter table public.user_subscriptions
+  add column if not exists completed_tours text[] not null default '{}';
+
+create or replace function public.complete_user_tour(p_tour text)
+returns text[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_tours text[];
+begin
+  if v_uid is null then
+    return '{}'::text[];
+  end if;
+
+  if p_tour not in ('free', 'plus', 'pro') then
+    raise exception 'Invalid tour key: %', p_tour;
+  end if;
+
+  insert into public.user_subscriptions (user_id, completed_tours)
+  values (v_uid, array[p_tour])
+  on conflict (user_id) do update
+  set completed_tours = case
+    when p_tour = any(public.user_subscriptions.completed_tours)
+      then public.user_subscriptions.completed_tours
+    else array_append(public.user_subscriptions.completed_tours, p_tour)
+  end
+  returning completed_tours into v_tours;
+
+  return coalesce(v_tours, '{}'::text[]);
+end;
+$$;
+
+revoke all on function public.complete_user_tour(text) from public;
+grant execute on function public.complete_user_tour(text) to authenticated;
+
+

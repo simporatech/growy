@@ -506,6 +506,7 @@ export function AccountsView() {
 
             <button
               type="button"
+              data-tour="accounts-cta"
               onClick={openCreateModal}
               style={{ color: 'var(--accent-foreground)' }}
               className="bg-dynamic-accent inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all"

@@ -6,6 +6,7 @@ import {
   Archive,
   Check,
   ChevronRight,
+  Compass,
   Crown,
   Download,
   Globe,
@@ -89,6 +90,7 @@ export function SettingsView() {
     cancelSubscription,
     resumeSubscription,
     openBillingPortal,
+    triggerTourReplay,
   } = useSubscription();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -252,14 +254,25 @@ export function SettingsView() {
           <p className="mt-1 text-sm text-[#B8B8BE]">{t('settings.subtitle')}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={exportUserBackup}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all"
-        >
-          <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
-          <span>{t('accounts.export')}</span>
-        </button>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={triggerTourReplay}
+            className="w-full sm:w-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all whitespace-nowrap"
+          >
+            <Compass className="text-dynamic-accent h-4 w-4 shrink-0" />
+            <span>{t('settings.replayTour')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={exportUserBackup}
+            className="w-full sm:w-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all whitespace-nowrap"
+          >
+            <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
+            <span>{t('accounts.export')}</span>
+          </button>
+        </div>
       </motion.section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -474,6 +487,7 @@ export function SettingsView() {
 
         {/* Data & Backup Card */}
         <motion.section
+          data-tour="settings-backup"
           variants={CARD_VARIANTS}
           className="glass-card relative z-10 p-6 sm:p-7 space-y-5 lg:col-span-2"
         >
@@ -750,6 +764,7 @@ export function SettingsView() {
         {/* Active Devices & Session Management Card */}
         {isSupabaseConfigured && (
           <motion.section
+            data-tour="settings-devices"
             variants={CARD_VARIANTS}
             className="glass-card relative z-10 p-6 sm:p-7 lg:col-span-2 space-y-5"
           >

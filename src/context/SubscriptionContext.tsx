@@ -31,6 +31,7 @@ interface UserSubscriptionRow {
   grace_period_ends_at?: string | null;
   is_lifetime?: boolean;
   is_super_admin?: boolean;
+  completed_tours?: string[] | null;
   ai_questions_used: number;
   ai_questions_reset_at: string;
 }
@@ -67,6 +68,11 @@ interface SubscriptionContextValue {
   canExport: boolean;
   trialDaysLeft: number | null;
   isLoading: boolean;
+  hasLoadedSubscription: boolean;
+  completedTours: PlanTier[];
+  markToursCompleted: (tours: PlanTier[]) => Promise<void>;
+  tourReplayNonce: number;
+  triggerTourReplay: () => void;
   canCreate: (resource: PlanResource) => boolean;
   consumeAiQuestion: () => Promise<{ allowed: boolean; used: number; limit: number | null }>;
   cancelSubscription: () => Promise<{ ok: boolean; error?: string }>;
@@ -82,6 +88,27 @@ interface SubscriptionContextValue {
 const SubscriptionContext = createContext<SubscriptionContextValue | undefined>(undefined);
 
 const LOCAL_AI_QUOTA_PREFIX = 'growy_ai_quota_v1_';
+const LOCAL_TOURS_PREFIX = 'growy_completed_tours_v1_';
+
+function readLocalCompletedTours(userId: string): PlanTier[] {
+  try {
+    const raw = localStorage.getItem(`${LOCAL_TOURS_PREFIX}${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((t): t is PlanTier => t === 'free' || t === 'plus' || t === 'pro');
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalCompletedTours(userId: string, tours: PlanTier[]): void {
+  try {
+    localStorage.setItem(`${LOCAL_TOURS_PREFIX}${userId}`, JSON.stringify(tours));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function readLocalAiQuota(userId: string): { monthKey: string; used: number } {
   const now = new Date();
@@ -112,19 +139,25 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const targetUserId = user?.id ?? deviceLimitState?.userId ?? null;
   const [row, setRow] = useState<UserSubscriptionRow | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [localAiUsed, setLocalAiUsed] = useState(0);
+  const [localCompletedTours, setLocalCompletedTours] = useState<PlanTier[]>([]);
+  const [tourReplayNonce, setTourReplayNonce] = useState(0);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
 
   const refreshSubscription = useCallback(async () => {
     if (!targetUserId) {
       setRow(null);
+      setLoadedUserId(null);
       return;
     }
 
     if (!isSupabaseConfigured || !supabase) {
       setLocalAiUsed(readLocalAiQuota(targetUserId).used);
+      setLocalCompletedTours(readLocalCompletedTours(targetUserId));
       setRow(null);
+      setLoadedUserId(targetUserId);
       return;
     }
 
@@ -141,6 +174,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       } else {
         setRow(null);
       }
+      setLoadedUserId(targetUserId);
     } finally {
       setIsLoading(false);
     }
@@ -407,6 +441,42 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         cancelSubscription,
         resumeSubscription,
         openBillingPortal,
+        hasLoadedSubscription: Boolean(targetUserId && loadedUserId === targetUserId && !isLoading),
+        completedTours: useMemo(() => {
+          if (!isSupabaseConfigured || !supabase) return localCompletedTours;
+          const raw = row?.completed_tours ?? [];
+          return raw.filter((t): t is PlanTier => t === 'free' || t === 'plus' || t === 'pro');
+        }, [row?.completed_tours, localCompletedTours]),
+        markToursCompleted: async (tours: PlanTier[]) => {
+          const unique = Array.from(new Set(tours));
+          if (unique.length === 0) return;
+
+          if (!isSupabaseConfigured || !supabase) {
+            if (!targetUserId) return;
+            const merged = Array.from(new Set([...localCompletedTours, ...unique]));
+            setLocalCompletedTours(merged);
+            writeLocalCompletedTours(targetUserId, merged);
+            return;
+          }
+
+          setRow((prev) => {
+            if (!prev) return prev;
+            const current = Array.isArray(prev.completed_tours) ? prev.completed_tours : [];
+            const next = Array.from(new Set([...current, ...unique]));
+            return { ...prev, completed_tours: next };
+          });
+
+          for (const tourKey of unique) {
+            const { data } = await supabase.rpc('complete_user_tour', { p_tour: tourKey });
+            if (Array.isArray(data)) {
+              setRow((prev) =>
+                prev ? { ...prev, completed_tours: data as string[] } : prev
+              );
+            }
+          }
+        },
+        tourReplayNonce,
+        triggerTourReplay: () => setTourReplayNonce((n) => n + 1),
         upgradeModalOpen,
         upgradeReason,
         openUpgradeModal,

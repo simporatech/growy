@@ -15,6 +15,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldAlert,
@@ -492,6 +493,22 @@ export function AdminPanelView() {
       await loadOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke devices');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleResetUserTour = async (target: AdminUserRow) => {
+    setBusyAction(`tour_${target.id}`);
+    try {
+      await callAdminApi({
+        action: 'reset_user_tour',
+        targetUserId: target.id,
+      });
+      setToast(t('admin.toast.tourReset'));
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset tour');
     } finally {
       setBusyAction(null);
     }
@@ -1209,6 +1226,16 @@ export function AdminPanelView() {
                       >
                         <LogOut className="h-4 w-4 text-[#B8B8BE]" />
                         <span>{t('admin.forceSignOutDevices')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleResetUserTour(managingUser)}
+                        disabled={busyAction === `tour_${managingUser.id}`}
+                        className="min-h-[44px] w-full flex items-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-xs font-semibold text-white hover:bg-white/[0.08]"
+                      >
+                        <RotateCcw className="h-4 w-4 text-dynamic-accent" />
+                        <span>{t('admin.resetUserTour')}</span>
                       </button>
 
                       <button

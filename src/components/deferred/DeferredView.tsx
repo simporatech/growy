@@ -500,6 +500,7 @@ export function DeferredView({
 
             <button
               type="button"
+              data-tour="deferred-cta"
               onClick={() => {
                 if (isDeferredLocked) {
                   openUpgradeModal(t('billing.limit.deferredLocked'));

@@ -285,7 +285,10 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
   return (
     <div className="w-full space-y-6">
       {/* Executive Command Header */}
-      <header className="glass-card relative z-30 p-5 sm:p-7 rounded-3xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-5">
+      <header
+        data-tour="overview-header"
+        className="glass-card relative z-30 p-5 sm:p-7 rounded-3xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-5"
+      >
         <div className="min-w-0">
           <p className="text-sm font-medium capitalize text-[#B8B8BE]">{formattedDate}</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-white line-clamp-2 break-words">
@@ -313,6 +316,7 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
 
           <button
             type="button"
+            data-tour="overview-export"
             disabled={periodTransactions.length === 0}
             onClick={() => {
               if (!canExport) {

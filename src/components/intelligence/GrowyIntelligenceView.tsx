@@ -208,7 +208,10 @@ export function GrowyIntelligenceView({ onNavigate }: GrowyIntelligenceViewProps
   return (
     <div className="max-w-5xl mx-auto w-full flex flex-col h-[calc(100dvh-10.25rem)] lg:h-[calc(100vh-4rem)] gap-3 sm:gap-4">
       {/* Compact Glass Header */}
-      <header className="glass-card shrink-0 rounded-3xl px-5 py-4 sm:px-6 flex items-center justify-between gap-3">
+      <header
+        data-tour="intelligence-header"
+        className="glass-card shrink-0 rounded-3xl px-5 py-4 sm:px-6 flex items-center justify-between gap-3"
+      >
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="bg-dynamic-accent-soft border-dynamic-accent text-dynamic-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border">
             <Sparkles className="h-5 w-5" />
