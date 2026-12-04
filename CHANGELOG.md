@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-04
+- **Admin Panel UI/UX Standardization (`AdminPanelView.tsx`):**
+  - Replaced all native `<select>` and `<input type="date">` elements across `AdminPanelView.tsx` (filter bar, sort selector, `+ Create User` locale/plan pickers, and `Manage User` trial expiration picker) with Growy's shared `GlassFilterDropdown`, `GlassSelectModal`, and `GlassDatePicker` components.
+  - Upgraded System KPI cards (`OverviewView` Bento KPI style with `#97f2cc/10` icon badges), added email-initials avatar badges to user cards, and standardized all admin modals (`+ Create User`, `Manage User`, `Super Admin` confirmation, and `Delete User`) with Growy's glassmorphic header/footer, `44px` tap targets, and mobile safe-area padding.
 - **Tablet (`768px–1024px`) & Ultra-Wide (`1920px–3440px+`) Responsive Layout Overhaul (`AppShell.tsx`, `OverviewView.tsx`, `AccountsView.tsx`, `BudgetsView.tsx`, `TransactionsView.tsx`, `SubscriptionsView.tsx`, `DeferredView.tsx`, `LoansView.tsx`, `AdminPanelView.tsx`, `CashFlowChart.tsx`, `ProjectionChartCard.tsx`):**
   - Updated `AppShell.tsx` main content wrapper to `max-w-[1600px] mx-auto w-full` with balanced responsive padding (`px-4 sm:px-6 lg:px-8 xl:px-10`), and removed `max-w-7xl` from `OverviewView.tsx` so all views share the centered ultra-wide container.
   - Refined tablet (`768px–1024px`) grid breakpoints to prevent cramped 4/5/8-column layouts at `md:`/`lg:` (`SubscriptionsView` KPIs → `xl:grid-cols-4`, `TransactionsView` summary → `sm:grid-cols-2 xl:grid-cols-4`, `LoansView`/`DeferredView` filter bars → `lg:grid-cols-2`/`lg:grid-cols-3`, `AdminPanelView` resource grid → `xl:grid-cols-8`, and `2xl:grid-cols-3` for ultra-wide card grids), plus capped `CashFlowChart` and `ProjectionChartCard` SVG heights at `max-h-[380px]`.
