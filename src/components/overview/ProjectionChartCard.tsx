@@ -311,7 +311,7 @@ export function ProjectionChartCard({
       <div className="relative w-full">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-56 sm:h-64 overflow-visible select-none touch-pan-y"
+          className="w-full h-56 sm:h-64 lg:h-72 max-h-[380px] overflow-visible select-none touch-pan-y"
           onMouseLeave={() => setHoverIdx(null)}
           onTouchStart={(e) => {
             const touch = e.touches[0];

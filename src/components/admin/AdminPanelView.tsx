@@ -762,7 +762,7 @@ export function AdminPanelView() {
                 </div>
 
                 {/* Resource Counts vs Plan Limits */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-2 border-t border-white/[0.06] text-xs tabular-nums">
+                <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2 pt-2 border-t border-white/[0.06] text-xs tabular-nums">
                   <div className="rounded-xl bg-black/25 px-3 py-2">
                     <span className="text-[#8E8E93] block text-[11px]">{t('nav.accounts')}</span>
                     <span className="font-semibold text-white">
@@ -1220,3 +1220,4 @@ export function AdminPanelView() {
     </div>
   );
 }
+

@@ -728,7 +728,7 @@ export function AccountsView() {
           </button>
         </section>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
           <AnimatePresence>
             {filteredAndSortedAccounts.map((account) => {
               const currentBalance = calculateAccountBalance(account, transactions);

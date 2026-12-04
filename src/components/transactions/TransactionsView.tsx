@@ -634,7 +634,7 @@ export function TransactionsView({
         {/* Summary Metric Pills */}
         <div
           className={`grid grid-cols-1 sm:grid-cols-2 ${
-            hasFxVariance ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+            hasFxVariance ? 'sm:grid-cols-2 xl:grid-cols-4' : 'xl:grid-cols-3'
           } gap-3 pt-4 border-t border-white/[0.08]`}
         >
           <div className="rounded-2xl border border-white/[0.06] bg-black/25 px-4 py-3 flex items-center justify-between">

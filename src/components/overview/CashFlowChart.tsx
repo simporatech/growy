@@ -118,7 +118,7 @@ export function CashFlowChart({
         <div className="relative w-full">
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-52 sm:h-56 overflow-visible select-none touch-pan-y"
+            className="w-full h-52 sm:h-56 lg:h-64 max-h-[380px] overflow-visible select-none touch-pan-y"
             onMouseLeave={() => setHoverIdx(null)}
             onTouchStart={(e) => {
               const touch = e.touches[0];

@@ -305,7 +305,7 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto w-full space-y-6">
+    <div className="w-full space-y-6">
       {/* Executive Command Header */}
       <header className="glass-card relative z-30 p-5 sm:p-7 rounded-3xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-5">
         <div className="min-w-0">

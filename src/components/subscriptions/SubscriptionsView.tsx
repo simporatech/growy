@@ -584,7 +584,7 @@ export function SubscriptionsView({
         </div>
 
         {/* Summary Metric Pills */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-white/[0.08]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4 border-t border-white/[0.08]">
           <div className="rounded-2xl border border-white/[0.06] bg-black/25 px-4 py-3 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#B8B8BE]">
               <TrendingDown className="h-4 w-4 text-coral shrink-0" />

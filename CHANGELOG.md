@@ -2,6 +2,11 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-04
+- **Tablet (`768px–1024px`) & Ultra-Wide (`1920px–3440px+`) Responsive Layout Overhaul (`AppShell.tsx`, `OverviewView.tsx`, `AccountsView.tsx`, `BudgetsView.tsx`, `TransactionsView.tsx`, `SubscriptionsView.tsx`, `DeferredView.tsx`, `LoansView.tsx`, `AdminPanelView.tsx`, `CashFlowChart.tsx`, `ProjectionChartCard.tsx`):**
+  - Updated `AppShell.tsx` main content wrapper to `max-w-[1600px] mx-auto w-full` with balanced responsive padding (`px-4 sm:px-6 lg:px-8 xl:px-10`), and removed `max-w-7xl` from `OverviewView.tsx` so all views share the centered ultra-wide container.
+  - Refined tablet (`768px–1024px`) grid breakpoints to prevent cramped 4/5/8-column layouts at `md:`/`lg:` (`SubscriptionsView` KPIs → `xl:grid-cols-4`, `TransactionsView` summary → `sm:grid-cols-2 xl:grid-cols-4`, `LoansView`/`DeferredView` filter bars → `lg:grid-cols-2`/`lg:grid-cols-3`, `AdminPanelView` resource grid → `xl:grid-cols-8`, and `2xl:grid-cols-3` for ultra-wide card grids), plus capped `CashFlowChart` and `ProjectionChartCard` SVG heights at `max-h-[380px]`.
+
 ## 2026-12-03
 - **Super-Admin Control Panel & `admin-api` Edge Function (`schema.sql`, `admin-api`, `SubscriptionContext.tsx`, `AdminPanelView.tsx`, `AppShell.tsx`):**
   - Added `is_super_admin boolean not null default false` to `public.user_subscriptions` and `get_admin_db_stats()` RPC in `schema.sql` (applied to `qixxtepmlubcchknzgbr`, granting `is_super_admin = true` exclusively to `jonithinx@gmail.com`).

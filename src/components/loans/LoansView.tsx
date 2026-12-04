@@ -592,7 +592,7 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
               />
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-4 xl:flex xl:flex-wrap sm:gap-3">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 xl:flex xl:flex-wrap sm:gap-3">
               <GlassFilterButton
                 icon={Layers}
                 value={directionFilter}
@@ -709,7 +709,7 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
           <AnimatePresence mode="popLayout">
             {filteredAndSorted.map((loan) => {
               const cat = loan.categoryId

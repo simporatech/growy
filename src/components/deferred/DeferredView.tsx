@@ -621,7 +621,7 @@ export function DeferredView({
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-5 xl:flex xl:flex-wrap sm:gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-wrap sm:gap-3">
             <GlassFilterDropdown
               icon={Layers}
               value={kindFilter}
@@ -727,7 +727,7 @@ export function DeferredView({
           </button>
         </section>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-5">
           {filteredAndSorted.map(({ plan, progress }) => {
             const acc = accountMap.get(plan.accountId);
             const cat = plan.categoryId ? categoryMap.get(plan.categoryId) : undefined;

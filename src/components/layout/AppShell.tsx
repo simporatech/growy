@@ -693,9 +693,9 @@ export function AppShell() {
         {/* Main Content Canvas */}
         <main
           style={{ scrollbarGutter: 'stable' }}
-          className="relative z-10 flex-1 min-w-0 min-h-0 lg:h-screen overflow-y-auto overflow-x-clip custom-scrollbar px-4 sm:px-6 lg:px-8 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:py-8"
+          className="relative z-10 flex-1 min-w-0 min-h-0 lg:h-screen overflow-y-auto overflow-x-clip custom-scrollbar px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:py-8"
         >
-          <div className="mx-auto max-w-7xl w-full">
+          <div className="mx-auto max-w-[1600px] w-full">
             {status === 'past_due' && graceDaysLeft !== null && graceDaysLeft > 0 && (
               <div className="mb-5 rounded-2xl border border-coral/40 bg-coral/15 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5 text-sm text-white">

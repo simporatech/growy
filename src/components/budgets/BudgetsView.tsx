@@ -817,7 +817,7 @@ export function BudgetsView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="grid grid-cols-1 md:grid-cols-2 gap-5"
+            className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5"
           >
             <AnimatePresence>
               {filteredAndSorted.map(({ category, metrics }) => {
