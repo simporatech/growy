@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown,
   Download,
-  FileSpreadsheet,
-  FileText,
   Lock,
   Plus,
   ShieldCheck,
@@ -18,6 +14,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Transaction } from '../../types/finance';
+import { ExportModal } from '../common/ExportModal';
 import { calculateAccountBalance, formatCurrencyAmount } from '../../utils/accountMetrics';
 import {
   filterTransactionsByTimePeriod,
@@ -74,7 +71,6 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
   });
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const current = user?.preferences.viewFilters?.overview;
@@ -144,24 +140,6 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
         }),
     [accounts, transactions, convertToGlobal]
   );
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExportMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [exportMenuOpen]);
 
   const availableCash = useMemo(
     () => accountBalances.reduce((s, item) => s + item.globalBalance, 0),
@@ -333,134 +311,114 @@ export function OverviewView({ onNavigate }: OverviewViewProps) {
             <span className="truncate">{t('overview.askGrowy')}</span>
           </button>
 
-          <div ref={exportMenuRef} className="relative">
-            <button
-              type="button"
-              disabled={periodTransactions.length === 0}
-              onClick={() => {
-                if (!canExport) {
-                  openUpgradeModal(t('billing.limit.export'));
-                  return;
-                }
-                setExportMenuOpen((prev) => !prev);
-              }}
-              aria-expanded={exportMenuOpen}
-              className="h-11 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
-            >
-              {canExport ? (
-                <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
-              ) : (
-                <Lock className="text-dynamic-accent h-4 w-4 shrink-0" />
-              )}
-              <span>{t('accounts.export')}</span>
-              <ChevronDown
-                className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
-                  exportMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+          <button
+            type="button"
+            disabled={periodTransactions.length === 0}
+            onClick={() => {
+              if (!canExport) {
+                openUpgradeModal(t('billing.limit.export'));
+                return;
+              }
+              setExportMenuOpen(true);
+            }}
+            className="h-11 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
+          >
+            {canExport ? (
+              <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
+            ) : (
+              <Lock className="text-dynamic-accent h-4 w-4 shrink-0" />
+            )}
+            <span>{t('accounts.export')}</span>
+          </button>
 
-            <AnimatePresence>
-              {exportMenuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.96, y: -6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.96, y: -6 }}
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute right-0 top-full mt-2 z-40 min-w-[235px] w-max rounded-2xl bg-[#242426]/95 backdrop-blur-2xl border border-white/[0.12] p-1.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.45)]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExportMenuOpen(false);
-                      exportTransactionsToExcel(periodTransactions, {
-                        accounts,
-                        categories,
-                        accountHolder: user?.fullName ?? 'Growy User',
-                        globalCurrency,
-                        accentColor,
-                        appliedFiltersText: t(`period.${periodValue.preset}` as 'period.this_month'),
-                        convertBetween,
-                        labels: {
-                          reportTitle: t('txExport.reportTitle'),
-                          accountHolder: t('export.accountHolder'),
-                          generatedDate: t('export.generatedDate'),
-                          globalCurrency: t('export.globalCurrency'),
-                          appliedFilters: t('export.appliedFilters'),
-                          colDate: t('txExport.colDate'),
-                          colType: t('txExport.colType'),
-                          colCategoryOrRoute: t('txExport.colCategoryOrRoute'),
-                          colAccounts: t('txExport.colAccounts'),
-                          colDescription: t('txExport.colDescription'),
-                          colAmount: t('txExport.colAmount'),
-                          colConverted: t('txExport.colConverted'),
-                          totalIncome: t('transactions.totalIncome'),
-                          totalExpenses: t('transactions.totalExpenses'),
-                          netCashFlow: t('transactions.netCashFlow'),
-                          poweredBy: t('brand.poweredBy'),
-                          transferRouteLabel: t('transactions.type.transfer'),
-                          unknownLabel: t('transactions.unknownAccount'),
-                          typeLabels: {
-                            expense: t('transactions.type.expense'),
-                            income: t('transactions.type.income'),
-                            transfer: t('transactions.type.transfer'),
-                          },
-                        },
-                      });
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-sm text-[#B8B8BE] hover:bg-white/[0.06] hover:text-white transition-colors"
-                  >
-                    <FileSpreadsheet className="text-dynamic-accent h-4 w-4 shrink-0" />
-                    <span>{t('accounts.exportExcel')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExportMenuOpen(false);
-                      exportTransactionsToPDF(periodTransactions, {
-                        accounts,
-                        categories,
-                        accountHolder: user?.fullName ?? 'Growy User',
-                        globalCurrency,
-                        accentColor,
-                        appliedFiltersText: t(`period.${periodValue.preset}` as 'period.this_month'),
-                        convertBetween,
-                        labels: {
-                          reportTitle: t('txExport.reportTitle'),
-                          accountHolder: t('export.accountHolder'),
-                          generatedDate: t('export.generatedDate'),
-                          globalCurrency: t('export.globalCurrency'),
-                          appliedFilters: t('export.appliedFilters'),
-                          colDate: t('txExport.colDate'),
-                          colType: t('txExport.colType'),
-                          colCategoryOrRoute: t('txExport.colCategoryOrRoute'),
-                          colAccounts: t('txExport.colAccounts'),
-                          colDescription: t('txExport.colDescription'),
-                          colAmount: t('txExport.colAmount'),
-                          colConverted: t('txExport.colConverted'),
-                          totalIncome: t('transactions.totalIncome'),
-                          totalExpenses: t('transactions.totalExpenses'),
-                          netCashFlow: t('transactions.netCashFlow'),
-                          poweredBy: t('brand.poweredBy'),
-                          transferRouteLabel: t('transactions.type.transfer'),
-                          unknownLabel: t('transactions.unknownAccount'),
-                          typeLabels: {
-                            expense: t('transactions.type.expense'),
-                            income: t('transactions.type.income'),
-                            transfer: t('transactions.type.transfer'),
-                          },
-                        },
-                      });
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-sm text-[#B8B8BE] hover:bg-white/[0.06] hover:text-white transition-colors"
-                  >
-                    <FileText className="text-dynamic-accent h-4 w-4 shrink-0" />
-                    <span>{t('accounts.exportPdf')}</span>
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <ExportModal
+            isOpen={exportMenuOpen}
+            onClose={() => setExportMenuOpen(false)}
+            options={[
+              {
+                id: 'excel',
+                label: t('accounts.exportExcel'),
+                icon: 'spreadsheet',
+                onSelect: () => {
+                  exportTransactionsToExcel(periodTransactions, {
+                    accounts,
+                    categories,
+                    accountHolder: user?.fullName ?? 'Growy User',
+                    globalCurrency,
+                    accentColor,
+                    appliedFiltersText: t(`period.${periodValue.preset}` as 'period.this_month'),
+                    convertBetween,
+                    labels: {
+                      reportTitle: t('txExport.reportTitle'),
+                      accountHolder: t('export.accountHolder'),
+                      generatedDate: t('export.generatedDate'),
+                      globalCurrency: t('export.globalCurrency'),
+                      appliedFilters: t('export.appliedFilters'),
+                      colDate: t('txExport.colDate'),
+                      colType: t('txExport.colType'),
+                      colCategoryOrRoute: t('txExport.colCategoryOrRoute'),
+                      colAccounts: t('txExport.colAccounts'),
+                      colDescription: t('txExport.colDescription'),
+                      colAmount: t('txExport.colAmount'),
+                      colConverted: t('txExport.colConverted'),
+                      totalIncome: t('transactions.totalIncome'),
+                      totalExpenses: t('transactions.totalExpenses'),
+                      netCashFlow: t('transactions.netCashFlow'),
+                      poweredBy: t('brand.poweredBy'),
+                      transferRouteLabel: t('transactions.type.transfer'),
+                      unknownLabel: t('transactions.unknownAccount'),
+                      typeLabels: {
+                        expense: t('transactions.type.expense'),
+                        income: t('transactions.type.income'),
+                        transfer: t('transactions.type.transfer'),
+                      },
+                    },
+                  });
+                },
+              },
+              {
+                id: 'pdf',
+                label: t('accounts.exportPdf'),
+                icon: 'pdf',
+                onSelect: () => {
+                  exportTransactionsToPDF(periodTransactions, {
+                    accounts,
+                    categories,
+                    accountHolder: user?.fullName ?? 'Growy User',
+                    globalCurrency,
+                    accentColor,
+                    appliedFiltersText: t(`period.${periodValue.preset}` as 'period.this_month'),
+                    convertBetween,
+                    labels: {
+                      reportTitle: t('txExport.reportTitle'),
+                      accountHolder: t('export.accountHolder'),
+                      generatedDate: t('export.generatedDate'),
+                      globalCurrency: t('export.globalCurrency'),
+                      appliedFilters: t('export.appliedFilters'),
+                      colDate: t('txExport.colDate'),
+                      colType: t('txExport.colType'),
+                      colCategoryOrRoute: t('txExport.colCategoryOrRoute'),
+                      colAccounts: t('txExport.colAccounts'),
+                      colDescription: t('txExport.colDescription'),
+                      colAmount: t('txExport.colAmount'),
+                      colConverted: t('txExport.colConverted'),
+                      totalIncome: t('transactions.totalIncome'),
+                      totalExpenses: t('transactions.totalExpenses'),
+                      netCashFlow: t('transactions.netCashFlow'),
+                      poweredBy: t('brand.poweredBy'),
+                      transferRouteLabel: t('transactions.type.transfer'),
+                      unknownLabel: t('transactions.unknownAccount'),
+                      typeLabels: {
+                        expense: t('transactions.type.expense'),
+                        income: t('transactions.type.income'),
+                        transfer: t('transactions.type.transfer'),
+                      },
+                    },
+                  });
+                },
+              },
+            ]}
+          />
 
           <button
             type="button"

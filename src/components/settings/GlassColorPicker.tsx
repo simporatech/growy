@@ -193,7 +193,7 @@ export function GlassColorPicker({ value, onChange, label }: GlassColorPickerPro
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16 }}
                 onClick={() => setOpen(false)}
-                className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
               >
                 <motion.div
                   role="dialog"

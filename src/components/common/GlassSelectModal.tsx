@@ -98,7 +98,7 @@ export function GlassSelectModal({
             e.stopPropagation();
             onClose();
           }}
-          className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md"
+          className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md"
         >
           <motion.div
             role="dialog"

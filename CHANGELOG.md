@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-04
+- **Global Centered Export Modal & Portal Z-Index Hierarchy (`ExportModal.tsx`, `GlassSelectModal.tsx`, `GlassDatePicker.tsx`, `GlassColorPicker.tsx`, `AdminPanelView.tsx`, `OverviewView.tsx`, `AccountsView.tsx`, `BudgetsView.tsx`, `TransactionsView.tsx`, `SubscriptionsView.tsx`, `DeferredView.tsx`, `LoansView.tsx`):**
+  - Created shared `ExportModal` (`createPortal(..., document.body)` at `z-[9990]`, centered viewport overlay with backdrop blur, `Escape`/backdrop dismiss, body scroll lock, and `44px+` touch targets) and replaced all anchored header `Export` dropdowns across all 8 views (`AdminPanelView`, `OverviewView`, `AccountsView`, `BudgetsView`, `TransactionsView`, `SubscriptionsView`, `DeferredView`, `LoansView`) so header `backdrop-blur` stacking contexts never clip export menus behind KPI cards.
+  - Raised `GlassSelectModal`, `GlassDatePicker`, and `GlassColorPicker` portal overlays to `z-[9999]` so dropdowns, date pickers, and color pickers opened inside `z-[130]`/`z-[140]` modals always render above every modal backdrop and `overflow-y-auto` container.
 - **Admin Panel UI/UX Standardization (`AdminPanelView.tsx`):**
   - Replaced all native `<select>` and `<input type="date">` elements across `AdminPanelView.tsx` (filter bar, sort selector, `+ Create User` locale/plan pickers, and `Manage User` trial expiration picker) with Growy's shared `GlassFilterDropdown`, `GlassSelectModal`, and `GlassDatePicker` components.
   - Upgraded System KPI cards (`OverviewView` Bento KPI style with `#97f2cc/10` icon badges), added email-initials avatar badges to user cards, and standardized all admin modals (`+ Create User`, `Manage User`, `Super Admin` confirmation, and `Delete User`) with Growy's glassmorphic header/footer, `44px` tap targets, and mobile safe-area padding.

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -10,8 +10,6 @@ import {
   CalendarClock,
   ChevronDown,
   Download,
-  FileSpreadsheet,
-  FileText,
   Filter,
   Landmark,
   Lock,
@@ -28,6 +26,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
+import { ExportModal } from '../common/ExportModal';
 import { isDeferredSystemAccount } from '../../utils/deferredMetrics';
 import { ConvertToDeferredModal } from './ConvertToDeferredModal';
 import {
@@ -246,8 +245,6 @@ export function TransactionsView({
     setDeferringTx(tx);
   };
 
-  const exportMenuRef = useRef<HTMLDivElement>(null);
-
   const transactions = user?.data.transactions ?? [];
   const accounts = user?.data.accounts ?? [];
   const categories = user?.data.budgets ?? [];
@@ -259,24 +256,6 @@ export function TransactionsView({
     () => (amount: number, from: string) => convertBetween(amount, from, globalCurrency),
     [convertBetween, globalCurrency]
   );
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExportMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [exportMenuOpen]);
 
   const filteredAndSortedTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -550,74 +529,52 @@ export function TransactionsView({
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
-            <div ref={exportMenuRef} className="relative w-full sm:w-auto">
-              <button
-                type="button"
-                disabled={filteredAndSortedTransactions.length === 0}
-                onClick={() => {
-                  if (!canExport) {
-                    openUpgradeModal(t('billing.limit.export'));
-                    return;
-                  }
-                  setExportMenuOpen((prev) => !prev);
-                }}
-                aria-expanded={exportMenuOpen}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
-              >
-                {canExport ? (
-                  <Download className="text-dynamic-accent h-4 w-4" />
-                ) : (
-                  <Lock className="text-dynamic-accent h-4 w-4" />
-                )}
-                <span>{t('accounts.export')}</span>
-                <ChevronDown
-                  className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
-                    exportMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
+            <button
+              type="button"
+              disabled={filteredAndSortedTransactions.length === 0}
+              onClick={() => {
+                if (!canExport) {
+                  openUpgradeModal(t('billing.limit.export'));
+                  return;
+                }
+                setExportMenuOpen(true);
+              }}
+              className="w-full sm:w-auto inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40 disabled:pointer-events-none"
+            >
+              {canExport ? (
+                <Download className="text-dynamic-accent h-4 w-4" />
+              ) : (
+                <Lock className="text-dynamic-accent h-4 w-4" />
+              )}
+              <span>{t('accounts.export')}</span>
+            </button>
 
-              <AnimatePresence>
-                {exportMenuOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.96, y: -6 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: -6 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute right-0 top-full mt-2 z-40 min-w-[235px] w-max rounded-2xl bg-[#242426]/95 backdrop-blur-2xl border border-white/[0.12] p-1.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.45)]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        exportTransactionsToExcel(
-                          filteredAndSortedTransactions,
-                          buildExportContext()
-                        );
-                      }}
-                      className="w-full min-h-[44px] flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-sm text-[#B8B8BE] hover:bg-white/[0.06] hover:text-white transition-colors"
-                    >
-                      <FileSpreadsheet className="text-dynamic-accent h-4 w-4 shrink-0" />
-                      <span>{t('accounts.exportExcel')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        exportTransactionsToPDF(
-                          filteredAndSortedTransactions,
-                          buildExportContext()
-                        );
-                      }}
-                      className="w-full min-h-[44px] flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-left text-sm text-[#B8B8BE] hover:bg-white/[0.06] hover:text-white transition-colors"
-                    >
-                      <FileText className="text-dynamic-accent h-4 w-4 shrink-0" />
-                      <span>{t('accounts.exportPdf')}</span>
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <ExportModal
+              isOpen={exportMenuOpen}
+              onClose={() => setExportMenuOpen(false)}
+              options={[
+                {
+                  id: 'excel',
+                  label: t('accounts.exportExcel'),
+                  icon: 'spreadsheet',
+                  onSelect: () =>
+                    exportTransactionsToExcel(
+                      filteredAndSortedTransactions,
+                      buildExportContext()
+                    ),
+                },
+                {
+                  id: 'pdf',
+                  label: t('accounts.exportPdf'),
+                  icon: 'pdf',
+                  onSelect: () =>
+                    exportTransactionsToPDF(
+                      filteredAndSortedTransactions,
+                      buildExportContext()
+                    ),
+                },
+              ]}
+            />
 
             <button
               type="button"

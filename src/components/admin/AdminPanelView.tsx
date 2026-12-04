@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -10,8 +10,6 @@ import {
   Crown,
   Database,
   Download,
-  FileSpreadsheet,
-  FileText,
   HardDrive,
   Loader2,
   LogOut,
@@ -33,6 +31,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { compareAlpha } from '../../utils/sortUtils';
+import { ExportModal } from '../common/ExportModal';
 import { GlassDatePicker } from '../common/GlassDatePicker';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 
@@ -189,7 +188,6 @@ export function AdminPanelView() {
 
   // Export menu
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   // Create User Modal & Custom Select Pickers
   const [createOpen, setCreateOpen] = useState(false);
@@ -216,17 +214,6 @@ export function AdminPanelView() {
     const timer = window.setTimeout(() => setToast(null), 4000);
     return () => window.clearTimeout(timer);
   }, [toast]);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [exportMenuOpen]);
 
   const callAdminApi = useCallback(async (payload: Record<string, unknown>) => {
     if (!isSupabaseConfigured || !supabase) {
@@ -584,45 +571,34 @@ export function AdminPanelView() {
         </div>
 
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
-          <div ref={exportMenuRef} className="relative w-full sm:w-auto">
-            <button
-              type="button"
-              disabled={filteredUsers.length === 0}
-              onClick={() => setExportMenuOpen((p) => !p)}
-              className="w-full sm:w-auto inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40"
-            >
-              <Download className="h-4 w-4 text-dynamic-accent shrink-0" />
-              <span>{t('accounts.export')}</span>
-            </button>
-            <AnimatePresence>
-              {exportMenuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                  transition={{ duration: 0.14 }}
-                  className="absolute right-0 mt-2 w-48 rounded-2xl border border-white/[0.12] bg-[#242426]/95 backdrop-blur-xl p-1.5 shadow-2xl z-40"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleExportReport('csv')}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white hover:bg-white/[0.08] transition-colors"
-                  >
-                    <FileSpreadsheet className="h-4 w-4 text-dynamic-accent" />
-                    <span>CSV (.csv)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExportReport('json')}
-                    className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white hover:bg-white/[0.08] transition-colors"
-                  >
-                    <FileText className="h-4 w-4 text-dynamic-accent" />
-                    <span>JSON (.json)</span>
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <button
+            type="button"
+            disabled={filteredUsers.length === 0}
+            onClick={() => setExportMenuOpen(true)}
+            className="w-full sm:w-auto inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all disabled:opacity-40"
+          >
+            <Download className="h-4 w-4 text-dynamic-accent shrink-0" />
+            <span>{t('accounts.export')}</span>
+          </button>
+
+          <ExportModal
+            isOpen={exportMenuOpen}
+            onClose={() => setExportMenuOpen(false)}
+            options={[
+              {
+                id: 'csv',
+                label: 'CSV (.csv)',
+                icon: 'spreadsheet',
+                onSelect: () => handleExportReport('csv'),
+              },
+              {
+                id: 'json',
+                label: 'JSON (.json)',
+                icon: 'json',
+                onSelect: () => handleExportReport('json'),
+              },
+            ]}
+          />
 
           <button
             type="button"

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -11,8 +11,6 @@ import {
   ChevronDown,
   Coins,
   Download,
-  FileSpreadsheet,
-  FileText,
   Filter,
   HandCoins,
   Layers,
@@ -26,6 +24,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { QuotaBanner, UsagePill } from '../common/QuotaBanner';
+import { ExportModal } from '../common/ExportModal';
 import {
   Loan,
   LoanDirection,
@@ -160,7 +159,6 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
   const [editingLoan, setEditingLoan] = useState<Loan | null>(null);
   const [payingLoan, setPayingLoan] = useState<Loan | null>(null);
   const [deletingLoan, setDeletingLoan] = useState<Loan | null>(null);
-  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   const loans = user?.data.loans ?? [];
   const accounts = user?.data.accounts ?? [];
@@ -212,24 +210,6 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
     user?.preferences.viewFilters?.loans,
     updateUserPreferences,
   ]);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExportMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [exportMenuOpen]);
 
   const summary = useMemo(
     () => calculateLoanSummary(loans, convertToGlobal),
@@ -453,7 +433,7 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto self-start lg:self-center">
             {filteredAndSorted.length > 0 && (
-              <div ref={exportMenuRef} className="relative w-full sm:w-auto">
+              <>
                 <button
                   type="button"
                   onClick={() => {
@@ -461,10 +441,9 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
                       openUpgradeModal(t('billing.limit.export'));
                       return;
                     }
-                    setExportMenuOpen((prev) => !prev);
+                    setExportMenuOpen(true);
                   }}
-                  aria-expanded={exportMenuOpen}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/[0.1] bg-[#333333]/40 px-4 text-sm font-medium text-white backdrop-blur-xl hover:bg-white/[0.08] active:scale-[0.98] transition-all"
+                  className="w-full sm:w-auto inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-[#333333]/40 px-4 text-sm font-medium text-white backdrop-blur-xl hover:bg-white/[0.08] active:scale-[0.98] transition-all"
                 >
                   {canExport ? (
                     <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
@@ -472,48 +451,27 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
                     <Lock className="text-dynamic-accent h-4 w-4 shrink-0" />
                   )}
                   <span>{t('accounts.export')}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-[#B8B8BE] transition-transform duration-200 ${
-                      exportMenuOpen ? 'rotate-180' : ''
-                    }`}
-                  />
                 </button>
 
-                <AnimatePresence>
-                  {exportMenuOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute right-0 mt-2 min-w-[235px] w-max rounded-2xl bg-[#242426]/95 backdrop-blur-2xl border border-white/[0.12] p-1.5 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.65)] z-50"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExportMenuOpen(false);
-                          exportLoansToExcel(filteredAndSorted, buildExportContext());
-                        }}
-                        className="w-full min-h-[44px] flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-white whitespace-nowrap hover:bg-white/[0.07] transition-colors"
-                      >
-                        <FileSpreadsheet className="text-dynamic-accent h-4 w-4 shrink-0" />
-                        <span>{t('accounts.exportExcel')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setExportMenuOpen(false);
-                          exportLoansToPDF(filteredAndSorted, buildExportContext());
-                        }}
-                        className="w-full min-h-[44px] flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-white whitespace-nowrap hover:bg-white/[0.07] transition-colors"
-                      >
-                        <FileText className="text-dynamic-accent h-4 w-4 shrink-0" />
-                        <span>{t('accounts.exportPdf')}</span>
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                <ExportModal
+                  isOpen={exportMenuOpen}
+                  onClose={() => setExportMenuOpen(false)}
+                  options={[
+                    {
+                      id: 'excel',
+                      label: t('accounts.exportExcel'),
+                      icon: 'spreadsheet',
+                      onSelect: () => exportLoansToExcel(filteredAndSorted, buildExportContext()),
+                    },
+                    {
+                      id: 'pdf',
+                      label: t('accounts.exportPdf'),
+                      icon: 'pdf',
+                      onSelect: () => exportLoansToPDF(filteredAndSorted, buildExportContext()),
+                    },
+                  ]}
+                />
+              </>
             )}
 
             <button
