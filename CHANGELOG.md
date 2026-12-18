@@ -2,6 +2,10 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-18
+- **Supabase Keep-Alive Ping Workflow (`.github/workflows/supabase-keepalive.yml`):**
+  - Added a scheduled GitHub Actions workflow running every 3 days (`0 12 */3 * *`, plus `workflow_dispatch`) that sends an authenticated PostgREST query (`user_subscriptions?select=user_id&limit=1`) to keep the Supabase Free-tier database (`qixxtepmlubcchknzgbr`) from auto-pausing after 7 days of inactivity.
+
 ## 2026-12-04
 - **Plan-Aware Interactive Product Onboarding & Upgrade Tour (`schema.sql`, `admin-api`, `SubscriptionContext.tsx`, `GuidedTour.tsx`, `AppShell.tsx`, `SettingsView.tsx`, `AdminPanelView.tsx`, `en.ts`, `es.ts`):**
   - Added `completed_tours text[] NOT NULL DEFAULT '{}'` to `public.user_subscriptions` and `complete_user_tour(p_tour text)` `SECURITY DEFINER` RPC in `supabase/schema.sql` (applied directly to remote Supabase `qixxtepmlubcchknzgbr`).
