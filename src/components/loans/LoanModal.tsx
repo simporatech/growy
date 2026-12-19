@@ -5,7 +5,6 @@ import { AlertCircle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown, X } from 
 import { getLoanSemanticColor } from '../../config/colors';
 import { useAuth } from '../../context/AuthContext';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
-import { CATEGORY_ICONS, CategoryIconGroup, getCategoryIconLabel } from '../../data/categoryIcons';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, Loan, LoanDirection, Transaction } from '../../types/finance';
 import { calculateAccountBalance, formatCurrencyAmount } from '../../utils/accountMetrics';
@@ -28,8 +27,6 @@ interface LoanModalProps {
   ) => void;
 }
 
-const ICON_GROUPS: CategoryIconGroup[] = ['financial', 'essentials', 'lifestyle', 'income'];
-
 export function LoanModal({
   isOpen,
   editingLoan,
@@ -40,7 +37,7 @@ export function LoanModal({
 }: LoanModalProps) {
   const { user } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
-  const { locale, t } = useLanguage();
+  const { t } = useLanguage();
 
   const [direction, setDirection] = useState<LoanDirection>('payable');
   const [title, setTitle] = useState('');
@@ -56,7 +53,6 @@ export function LoanModal({
   const [affectsAccountOnCreate, setAffectsAccountOnCreate] = useState(false);
   const [initialAccountId, setInitialAccountId] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [iconId, setIconId] = useState('landmark');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +62,6 @@ export function LoanModal({
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
-  const [iconOpen, setIconOpen] = useState(false);
 
   const categories = user?.data.budgets ?? [];
   const matchingCategories = useMemo(
@@ -96,7 +91,6 @@ export function LoanModal({
       setAffectsAccountOnCreate(editingLoan.affectsAccountOnCreate);
       setInitialAccountId(editingLoan.initialAccountId ?? accounts[0]?.id ?? '');
       setCategoryId(editingLoan.affectsAccountOnCreate ? '' : editingLoan.categoryId ?? '');
-      setIconId(editingLoan.iconId);
       setNotes(editingLoan.notes ?? '');
     } else {
       const today = getTodayLocalDateString(user?.preferences.timezone);
@@ -110,14 +104,12 @@ export function LoanModal({
       setAffectsAccountOnCreate(false);
       setInitialAccountId('');
       setCategoryId('');
-      setIconId('landmark');
       setNotes('');
     }
     setDirectionOpen(false);
     setCurrencyOpen(false);
     setAccountOpen(false);
     setCategoryOpen(false);
-    setIconOpen(false);
     setError(null);
   }, [isOpen, editingLoan, accounts, globalCurrency, user?.preferences.timezone]);
 
@@ -141,15 +133,14 @@ export function LoanModal({
         !directionOpen &&
         !currencyOpen &&
         !accountOpen &&
-        !categoryOpen &&
-        !iconOpen
+        !categoryOpen
       ) {
         onClose();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, directionOpen, currencyOpen, accountOpen, categoryOpen, iconOpen, onClose]);
+  }, [isOpen, directionOpen, currencyOpen, accountOpen, categoryOpen, onClose]);
 
   const directionOptions = useMemo(
     () =>
@@ -209,41 +200,12 @@ export function LoanModal({
     [accounts, accountBalances]
   );
 
-  const iconGroups = useMemo(
-    () => [
-      { id: 'all', label: t('categoryModal.group.all') },
-      ...ICON_GROUPS.map((grp) => ({
-        id: grp,
-        label: t(`categoryModal.group.${grp}` as const),
-      })),
-    ],
-    [t]
-  );
-
-  const iconOptions = useMemo(
-    () =>
-      CATEGORY_ICONS.map((item) => ({
-        id: item.id,
-        label: getCategoryIconLabel(item, locale),
-        groupId: item.group,
-        icon: <CategoryIconBadge iconId={item.id} color={semanticColor} size="sm" />,
-        keywords: [item.label.en, item.label.es, item.id, ...item.keywords],
-      })),
-    [locale, semanticColor]
-  );
-
   const selectedAccount = accounts.find((a) => a.id === initialAccountId);
   const selectedCategory = matchingCategories.find((c) => c.id === categoryId);
   const effectiveIconId =
-    !affectsAccountOnCreate && selectedCategory ? selectedCategory.iconId : iconId;
-  const selectedIconDef =
-    CATEGORY_ICONS.find((item) => item.id === effectiveIconId) ?? CATEGORY_ICONS[0];
-
-  useEffect(() => {
-    if (!affectsAccountOnCreate && selectedCategory) {
-      setIconId(selectedCategory.iconId);
-    }
-  }, [affectsAccountOnCreate, selectedCategory]);
+    !affectsAccountOnCreate && selectedCategory
+      ? selectedCategory.iconId
+      : editingLoan?.iconId ?? 'landmark';
 
   const categoryOptions = useMemo(
     () =>
@@ -335,7 +297,7 @@ export function LoanModal({
           transition={{ duration: 0.18 }}
           onClick={(e) => {
             if ((e.target as HTMLElement)?.closest?.('[data-portal-popover="true"]')) return;
-            if (directionOpen || currencyOpen || accountOpen || categoryOpen || iconOpen) return;
+            if (directionOpen || currencyOpen || accountOpen || categoryOpen) return;
             onClose();
           }}
           className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-md"
@@ -463,7 +425,7 @@ export function LoanModal({
                   </div>
                 </div>
 
-                {/* Principal & Icon */}
+                {/* Principal & Dynamic Account/Category Slot */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
@@ -484,23 +446,78 @@ export function LoanModal({
                     />
                   </div>
 
-                  <div>
-                    <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
-                      {t('loanModal.iconLabel')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIconOpen(true)}
-                      className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3 text-left transition-all hover:border-white/[0.18]"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <CategoryIconBadge iconId={effectiveIconId} color={semanticColor} size="sm" />
-                        <span className="truncate text-sm font-medium text-white">
-                          {getCategoryIconLabel(selectedIconDef, locale)}
+                  {/* Dynamic Slot: Account when checked, Category when unchecked */}
+                  <div className="min-w-0">
+                    {affectsAccountOnCreate && accounts.length > 0 ? (
+                      <>
+                        <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
+                          {t('loanModal.accountLabel')}
                         </span>
-                      </div>
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
-                    </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(editingLoan)}
+                          onClick={() => setAccountOpen(true)}
+                          className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3 text-left transition-all hover:border-white/[0.18] disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          {selectedAccount ? (
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <AccountIconBadge
+                                iconId={selectedAccount.iconId}
+                                color={selectedAccount.color}
+                                accountType={selectedAccount.type}
+                                size="sm"
+                              />
+                              <span className="truncate text-sm font-medium text-white">
+                                {selectedAccount.name}
+                              </span>
+                              <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-semibold text-[#B8B8BE]">
+                                {selectedAccount.currency}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-sm text-[#B8B8BE]">
+                              {t('loanModal.accountLabel')}
+                            </span>
+                          )}
+                          {!editingLoan && <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
+                          {t('loanModal.categoryLabel')}
+                        </span>
+                        {matchingCategories.length === 0 ? (
+                          <div className="h-12 flex items-center rounded-xl border border-white/[0.08] bg-black/25 px-3.5 text-[13px] text-[#B8B8BE] truncate">
+                            {t('loanModal.noCategoriesPrompt')}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setCategoryOpen(true)}
+                            className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3 text-left transition-all hover:border-white/[0.18]"
+                          >
+                            {selectedCategory ? (
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <CategoryIconBadge
+                                  iconId={selectedCategory.iconId}
+                                  color={semanticColor}
+                                  size="sm"
+                                />
+                                <span className="truncate text-sm font-medium text-white">
+                                  {selectedCategory.name}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-[#B8B8BE]">
+                                {t('loanModal.categoryPlaceholder')}
+                              </span>
+                            )}
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
+                          </button>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -518,9 +535,9 @@ export function LoanModal({
                   />
                 </div>
 
-                {/* Account Impact vs. Operational Category (Mutually Exclusive) */}
-                <div className="rounded-2xl border border-white/[0.08] bg-black/25 p-4 space-y-3">
-                  {!editingLoan && accounts.length > 0 && (
+                {/* Account Impact Toggle (controls the dynamic Account / Category slot above) */}
+                {!editingLoan && accounts.length > 0 ? (
+                  <div className="rounded-2xl border border-white/[0.08] bg-black/25 p-4">
                     <button
                       type="button"
                       onClick={() => {
@@ -536,7 +553,7 @@ export function LoanModal({
                           return next;
                         });
                       }}
-                      className="w-full flex items-start gap-3 text-left"
+                      className="w-full flex items-start gap-3 text-left min-h-[44px]"
                     >
                       <span
                         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
@@ -554,85 +571,18 @@ export function LoanModal({
                             : t('loanModal.affectsReceivableLabel')}
                         </p>
                         <p className="mt-0.5 text-[13px] text-[#B8B8BE]">
-                          {t('loanModal.affectsHint')}
+                          {affectsAccountOnCreate
+                            ? t('loanModal.affectsHint')
+                            : t('loanModal.categoryHint')}
                         </p>
                       </div>
                     </button>
-                  )}
-
-                  {!editingLoan && affectsAccountOnCreate && accounts.length > 0 ? (
-                    <div>
-                      <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
-                        {t('loanModal.accountLabel')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setAccountOpen(true)}
-                        className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3 text-left transition-all hover:border-white/[0.18]"
-                      >
-                        {selectedAccount ? (
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <AccountIconBadge
-                              iconId={selectedAccount.iconId}
-                              color={selectedAccount.color}
-                              accountType={selectedAccount.type}
-                              size="sm"
-                            />
-                            <span className="truncate text-sm font-medium text-white">
-                              {selectedAccount.name}
-                            </span>
-                            <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-semibold text-[#B8B8BE]">
-                              {selectedAccount.currency}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-sm text-[#B8B8BE]">
-                            {t('loanModal.accountLabel')}
-                          </span>
-                        )}
-                        <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
-                      </button>
-                    </div>
-                  ) : !affectsAccountOnCreate ? (
-                    <div>
-                      <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
-                        {t('loanModal.categoryLabel')}
-                      </span>
-                      {matchingCategories.length === 0 ? (
-                        <div className="h-12 flex items-center rounded-xl border border-white/[0.08] bg-black/25 px-3.5 text-[13px] text-[#B8B8BE] truncate">
-                          {t('loanModal.noCategoriesPrompt')}
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setCategoryOpen(true)}
-                          className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3 text-left transition-all hover:border-white/[0.18]"
-                        >
-                          {selectedCategory ? (
-                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                              <CategoryIconBadge
-                                iconId={selectedCategory.iconId}
-                                color={selectedCategory.color}
-                                size="sm"
-                              />
-                              <span className="truncate text-sm font-medium text-white">
-                                {selectedCategory.name}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-sm text-[#B8B8BE]">
-                              {t('loanModal.categoryPlaceholder')}
-                            </span>
-                          )}
-                          <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
-                        </button>
-                      )}
-                      <p className="mt-1.5 text-[12px] text-[#B8B8BE]">
-                        {t('loanModal.categoryHint')}
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
+                  </div>
+                ) : !affectsAccountOnCreate ? (
+                  <p className="text-[12px] text-[#B8B8BE] -mt-1">
+                    {t('loanModal.categoryHint')}
+                  </p>
+                ) : null}
 
                 {/* Notes */}
                 <div>
@@ -713,19 +663,6 @@ export function LoanModal({
             searchable={matchingCategories.length > 5}
             onSelect={setCategoryId}
             onClose={() => setCategoryOpen(false)}
-          />
-
-          <GlassSelectModal
-            isOpen={iconOpen}
-            title={t('loanModal.iconLabel')}
-            value={iconId}
-            options={iconOptions}
-            groups={iconGroups}
-            layout="grid"
-            searchable
-            searchPlaceholder={t('categoryModal.iconSearch')}
-            onSelect={setIconId}
-            onClose={() => setIconOpen(false)}
           />
         </motion.div>
       )}

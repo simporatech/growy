@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-19
+- **Loan Modal Icon Picker Removal & Dynamic Account/Category Slot (`LoanModal.tsx`):**
+  - Removed the manual icon picker completely from `LoanModal.tsx` (loans automatically inherit their selected category's `iconId`, or default to `'landmark'` for account-linked loans, with automatic `#ef4444` / `#97f2cc` semantic coloring).
+  - Reused the right-hand slot next to `Principal` dynamically based on the `affectsAccountOnCreate` checkbox: shows the **Account** `GlassSelectModal` (`z-[9999]`) when checked, and the **Category** `GlassSelectModal` (`z-[9999]`) when unchecked, eliminating layout jumping and orphaned state.
 - **Unified `PRESET_COLORS` Palette & Automatic Loan Icons/Colors (`src/config/colors.ts`, `ThemeContext.tsx`, `AccountModal.tsx`, `CategoryModal.tsx`, `SettingsView.tsx`, `SubscriptionModal.tsx`, `LoanModal.tsx`, `LoanCard.tsx`, `LoansView.tsx`):**
   - Created a single shared `PRESET_COLORS` constant in `src/config/colors.ts` with 20 high-contrast colors tuned for dark `#333333` surfaces (starting with Growy Mint `#97f2cc`), plus `getSwatchCheckColor()` for accessible checkmark contrast.
   - Replaced all separate preset color arrays across `ThemeContext.tsx` (used by `SettingsView`, `AccountModal`, and `CategoryModal`) and `SubscriptionModal.tsx` (also adding `GlassColorPicker` there) so every color picker in Growy shows the exact same 20 swatches.
