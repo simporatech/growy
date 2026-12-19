@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Calendar, CheckCircle2, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { getLoanSemanticColor } from '../../config/colors';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { BudgetCategory, Loan } from '../../types/finance';
 import { formatCurrencyAmount } from '../../utils/accountMetrics';
@@ -82,11 +83,11 @@ export function LoanCard({
 
   const directionBadgeClass =
     loan.direction === 'payable'
-      ? 'border-coral/30 bg-coral/10 text-coral'
-      : 'border-dynamic-accent bg-dynamic-accent-soft text-dynamic-accent';
+      ? 'border-[#ef4444]/30 bg-[#ef4444]/10 text-[#ef4444]'
+      : 'border-[#97f2cc]/30 bg-[#97f2cc]/10 text-[#97f2cc]';
 
   const displayIconId = category?.iconId ?? loan.iconId;
-  const displayColor = category?.color ?? loan.color;
+  const displayColor = getLoanSemanticColor(loan.direction);
 
   return (
     <motion.article
@@ -97,6 +98,10 @@ export function LoanCard({
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
       className={`glass-card relative overflow-hidden p-6 flex flex-col justify-between gap-5 transition-all ${
+        loan.direction === 'payable'
+          ? 'border-[#ef4444]/25'
+          : 'border-[#97f2cc]/25'
+      } ${
         isHighlighted ? 'ring-2 ring-[var(--accent-color)] ring-offset-2 ring-offset-[#1A1A1C]' : ''
       }`}
       style={{
@@ -172,7 +177,10 @@ export function LoanCard({
               {t('loans.remainingOf')} {formatCurrencyAmount(loan.principalAmount, loan.currency)}
             </span>
           </div>
-          <span className="font-display text-sm font-semibold text-dynamic-accent tabular-nums">
+          <span
+            className="font-display text-sm font-semibold tabular-nums"
+            style={{ color: displayColor }}
+          >
             {progressPct.toFixed(0)}% {t('loans.paidPct')}
           </span>
         </div>
@@ -188,13 +196,8 @@ export function LoanCard({
             initial={{ width: 0 }}
             animate={{ width: `${progressPct}%` }}
             transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-            className={`h-full rounded-full ${
-              settled
-                ? 'bg-dynamic-accent'
-                : overdue
-                  ? 'bg-coral'
-                  : 'bg-dynamic-accent'
-            }`}
+            className="h-full rounded-full"
+            style={{ backgroundColor: displayColor }}
           />
         </div>
       </div>

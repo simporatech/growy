@@ -1,19 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { PRESET_COLORS, PresetColor } from '../config/colors';
 import { DEFAULT_PREFERENCES, useAuth } from './AuthContext';
 
-export interface ThemePreset {
-  id: string;
-  name: string;
-  hex: string;
-}
+export type ThemePreset = PresetColor;
 
-export const THEME_PRESETS: ThemePreset[] = [
-  { id: 'mint', name: 'Default Mint', hex: '#97f2cc' },
-  { id: 'cyan', name: 'Ocean Cyan', hex: '#38BDF8' },
-  { id: 'violet', name: 'Royal Violet', hex: '#A78BFA' },
-  { id: 'amber', name: 'Sunset Amber', hex: '#FBBF24' },
-  { id: 'rose', name: 'Rose Coral', hex: '#FB7185' },
-];
+export const THEME_PRESETS: ThemePreset[] = PRESET_COLORS;
 
 export const DEFAULT_ACCENT_COLOR = DEFAULT_PREFERENCES.accentColor;
 

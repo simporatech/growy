@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
+import { getSwatchCheckColor } from '../../config/colors';
 import { THEME_PRESETS, useTheme } from '../../context/ThemeContext';
 import {
   ACCOUNT_ICONS,
@@ -361,7 +362,12 @@ export function AccountModal({ isOpen, editingAccount, onClose, onSave }: Accoun
                         {isSelected && (
                           <span className="absolute -inset-1 rounded-full border-2 border-white" />
                         )}
-                        {isSelected && <Check className="relative z-10 h-4 w-4 text-[#1A1A1C] stroke-[2.5]" />}
+                        {isSelected && (
+                          <Check
+                            className="relative z-10 h-4 w-4 stroke-[2.5]"
+                            style={{ color: getSwatchCheckColor(preset.hex) }}
+                          />
+                        )}
                       </button>
                     );
                   })}

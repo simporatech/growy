@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, Check, ChevronDown, X } from 'lucide-react';
+import { getLoanSemanticColor } from '../../config/colors';
 import { useAuth } from '../../context/AuthContext';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
 import { CATEGORY_ICONS, CategoryIconGroup, getCategoryIconLabel } from '../../data/categoryIcons';
@@ -26,17 +27,6 @@ interface LoanModalProps {
     disbursementTx?: Omit<Transaction, 'id' | 'createdAt' | 'loanId'>
   ) => void;
 }
-
-const COLOR_SWATCHES = [
-  '#97f2cc',
-  '#60a5fa',
-  '#a78bfa',
-  '#f472b6',
-  '#fbbf24',
-  '#fb923c',
-  '#f87171',
-  '#2dd4bf',
-];
 
 const ICON_GROUPS: CategoryIconGroup[] = ['financial', 'essentials', 'lifestyle', 'income'];
 
@@ -67,9 +57,10 @@ export function LoanModal({
   const [initialAccountId, setInitialAccountId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [iconId, setIconId] = useState('landmark');
-  const [color, setColor] = useState('#97f2cc');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const semanticColor = getLoanSemanticColor(direction);
 
   const [directionOpen, setDirectionOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -106,7 +97,6 @@ export function LoanModal({
       setInitialAccountId(editingLoan.initialAccountId ?? accounts[0]?.id ?? '');
       setCategoryId(editingLoan.affectsAccountOnCreate ? '' : editingLoan.categoryId ?? '');
       setIconId(editingLoan.iconId);
-      setColor(editingLoan.color);
       setNotes(editingLoan.notes ?? '');
     } else {
       const today = getTodayLocalDateString(user?.preferences.timezone);
@@ -121,7 +111,6 @@ export function LoanModal({
       setInitialAccountId('');
       setCategoryId('');
       setIconId('landmark');
-      setColor('#97f2cc');
       setNotes('');
     }
     setDirectionOpen(false);
@@ -237,16 +226,24 @@ export function LoanModal({
         id: item.id,
         label: getCategoryIconLabel(item, locale),
         groupId: item.group,
-        icon: <CategoryIconBadge iconId={item.id} color={color} size="sm" />,
+        icon: <CategoryIconBadge iconId={item.id} color={semanticColor} size="sm" />,
         keywords: [item.label.en, item.label.es, item.id, ...item.keywords],
       })),
-    [locale, color]
+    [locale, semanticColor]
   );
 
   const selectedAccount = accounts.find((a) => a.id === initialAccountId);
   const selectedCategory = matchingCategories.find((c) => c.id === categoryId);
+  const effectiveIconId =
+    !affectsAccountOnCreate && selectedCategory ? selectedCategory.iconId : iconId;
   const selectedIconDef =
-    CATEGORY_ICONS.find((item) => item.id === iconId) ?? CATEGORY_ICONS[0];
+    CATEGORY_ICONS.find((item) => item.id === effectiveIconId) ?? CATEGORY_ICONS[0];
+
+  useEffect(() => {
+    if (!affectsAccountOnCreate && selectedCategory) {
+      setIconId(selectedCategory.iconId);
+    }
+  }, [affectsAccountOnCreate, selectedCategory]);
 
   const categoryOptions = useMemo(
     () =>
@@ -298,8 +295,8 @@ export function LoanModal({
       affectsAccountOnCreate,
       initialAccountId: affectsAccountOnCreate ? initialAccountId : undefined,
       categoryId: affectsAccountOnCreate ? undefined : categoryId || undefined,
-      iconId,
-      color,
+      iconId: effectiveIconId,
+      color: semanticColor,
       notes: notes.trim() || undefined,
     };
 
@@ -497,7 +494,7 @@ export function LoanModal({
                       className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3 text-left transition-all hover:border-white/[0.18]"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <CategoryIconBadge iconId={iconId} color={color} size="sm" />
+                        <CategoryIconBadge iconId={effectiveIconId} color={semanticColor} size="sm" />
                         <span className="truncate text-sm font-medium text-white">
                           {getCategoryIconLabel(selectedIconDef, locale)}
                         </span>
@@ -635,38 +632,6 @@ export function LoanModal({
                       </p>
                     </div>
                   ) : null}
-                </div>
-
-                {/* Color Swatches */}
-                <div>
-                  <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
-                    {t('loanModal.colorLabel')}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {COLOR_SWATCHES.map((swatch) => {
-                      const active = color.toLowerCase() === swatch.toLowerCase();
-                      return (
-                        <button
-                          key={swatch}
-                          type="button"
-                          onClick={() => setColor(swatch)}
-                          aria-label={swatch}
-                          className={`relative h-9 w-9 rounded-full transition-transform hover:scale-105 active:scale-95 ${
-                            active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#1A1A1C]' : ''
-                          }`}
-                          style={{ backgroundColor: swatch }}
-                        />
-                      );
-                    })}
-                    <input
-                      type="text"
-                      value={color}
-                      onChange={(e) => setColor(e.target.value)}
-                      maxLength={7}
-                      aria-label={t('loanModal.colorLabel')}
-                      className="focus-dynamic-accent h-9 w-24 rounded-xl bg-black/30 border border-white/[0.08] px-2.5 font-mono text-base sm:text-xs text-white outline-none"
-                    />
-                  </div>
                 </div>
 
                 {/* Notes */}

@@ -23,6 +23,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { getSwatchCheckColor } from '../../config/colors';
 import { useAuth } from '../../context/AuthContext';
 import { getPlanLimits } from '../../config/plans';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
@@ -317,7 +318,12 @@ export function SettingsView() {
                       className="absolute -inset-1 rounded-full border-2 border-white"
                     />
                   )}
-                  {isSelected && <Check className="relative z-10 h-4 w-4 text-[#1A1A1C] stroke-[2.5]" />}
+                  {isSelected && (
+                    <Check
+                      className="relative z-10 h-4 w-4 stroke-[2.5]"
+                      style={{ color: getSwatchCheckColor(preset.hex) }}
+                    />
+                  )}
                 </button>
               );
             })}

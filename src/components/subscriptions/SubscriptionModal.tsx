@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeftRight,
+  Check,
   ChevronDown,
   HandCoins,
   Lock,
@@ -11,7 +12,9 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { PRESET_COLORS, getSwatchCheckColor } from '../../config/colors';
 import { useAuth } from '../../context/AuthContext';
+import { GlassColorPicker } from '../settings/GlassColorPicker';
 import {
   CATEGORY_ICONS,
   CategoryIconGroup,
@@ -44,17 +47,6 @@ interface SubscriptionModalProps {
   onClose: () => void;
   onSave: (payload: Omit<Subscription, 'id' | 'createdAt'>) => void;
 }
-
-const COLOR_SWATCHES = [
-  '#97f2cc',
-  '#60a5fa',
-  '#a78bfa',
-  '#f472b6',
-  '#fbbf24',
-  '#fb923c',
-  '#f87171',
-  '#2dd4bf',
-];
 
 const FREQUENCIES: BillingFrequency[] = ['weekly', 'biweekly', 'monthly', 'quarterly', 'annual'];
 const ICON_GROUPS: CategoryIconGroup[] = ['essentials', 'lifestyle', 'income', 'financial'];
@@ -1049,28 +1041,35 @@ export function SubscriptionModal({
                     {t('subModal.colorLabel')}
                   </span>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    {COLOR_SWATCHES.map((swatch) => {
-                      const active = color.toLowerCase() === swatch.toLowerCase();
+                    {PRESET_COLORS.map((preset) => {
+                      const active = color.toLowerCase() === preset.hex.toLowerCase();
                       return (
                         <button
-                          key={swatch}
+                          key={preset.id}
                           type="button"
-                          onClick={() => setColor(swatch)}
-                          aria-label={swatch}
-                          className={`relative h-9 w-9 rounded-full transition-transform hover:scale-105 active:scale-95 ${
-                            active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#1A1A1C]' : ''
-                          }`}
-                          style={{ backgroundColor: swatch }}
-                        />
+                          onClick={() => setColor(preset.hex)}
+                          title={preset.name}
+                          aria-label={preset.name}
+                          aria-pressed={active}
+                          className="relative flex h-9 w-9 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
+                          style={{ backgroundColor: preset.hex }}
+                        >
+                          {active && (
+                            <span className="absolute -inset-1 rounded-full border-2 border-white" />
+                          )}
+                          {active && (
+                            <Check
+                              className="relative z-10 h-4 w-4 stroke-[2.5]"
+                              style={{ color: getSwatchCheckColor(preset.hex) }}
+                            />
+                          )}
+                        </button>
                       );
                     })}
-                    <input
-                      type="text"
+                    <GlassColorPicker
                       value={color}
-                      onChange={(e) => setColor(e.target.value)}
-                      maxLength={7}
-                      aria-label={t('subModal.colorLabel')}
-                      className="focus-dynamic-accent h-9 w-24 rounded-xl bg-black/30 border border-white/[0.08] px-2.5 font-mono text-base sm:text-xs text-white outline-none"
+                      onChange={setColor}
+                      label={t('settings.customHex')}
                     />
                   </div>
                 </div>

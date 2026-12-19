@@ -2,6 +2,12 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-19
+- **Unified `PRESET_COLORS` Palette & Automatic Loan Icons/Colors (`src/config/colors.ts`, `ThemeContext.tsx`, `AccountModal.tsx`, `CategoryModal.tsx`, `SettingsView.tsx`, `SubscriptionModal.tsx`, `LoanModal.tsx`, `LoanCard.tsx`, `LoansView.tsx`):**
+  - Created a single shared `PRESET_COLORS` constant in `src/config/colors.ts` with 20 high-contrast colors tuned for dark `#333333` surfaces (starting with Growy Mint `#97f2cc`), plus `getSwatchCheckColor()` for accessible checkmark contrast.
+  - Replaced all separate preset color arrays across `ThemeContext.tsx` (used by `SettingsView`, `AccountModal`, and `CategoryModal`) and `SubscriptionModal.tsx` (also adding `GlassColorPicker` there) so every color picker in Growy shows the exact same 20 swatches.
+  - Removed the manual color picker from `LoanModal.tsx` and enforced automatic semantic loan coloring (`#ef4444` for `payable` / debt against, `#97f2cc` for `receivable` / incoming) across `LoanModal`, `LoanCard`, and `LoansView` summary pills; ensured loans inherit the exact assigned category icon (with ID or name fallback for existing loans).
+
 ## 2026-12-18
 - **Supabase Keep-Alive Ping Workflow (`.github/workflows/supabase-keepalive.yml`):**
   - Added a scheduled GitHub Actions workflow running every 3 days (`0 12 */3 * *`, plus `workflow_dispatch`) that sends an authenticated PostgREST query (`user_subscriptions?select=user_id&limit=1`) to keep the Supabase Free-tier database (`qixxtepmlubcchknzgbr`) from auto-pausing after 7 days of inactivity.

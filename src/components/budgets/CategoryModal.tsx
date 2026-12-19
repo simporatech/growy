@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Check, ChevronDown, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
+import { getSwatchCheckColor } from '../../config/colors';
 import { THEME_PRESETS, useTheme } from '../../context/ThemeContext';
 import {
   CATEGORY_ICONS,
@@ -357,7 +358,10 @@ export function CategoryModal({
                           <span className="absolute -inset-1 rounded-full border-2 border-white" />
                         )}
                         {isSelected && (
-                          <Check className="relative z-10 h-4 w-4 text-[#1A1A1C] stroke-[2.5]" />
+                          <Check
+                            className="relative z-10 h-4 w-4 stroke-[2.5]"
+                            style={{ color: getSwatchCheckColor(preset.hex) }}
+                          />
                         )}
                       </button>
                     );

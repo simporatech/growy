@@ -492,22 +492,22 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
 
         {/* Summary Metric Pills */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-white/[0.08]">
-          <div className="rounded-2xl border border-white/[0.06] bg-black/25 px-4 py-3 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#B8B8BE]">
-              <ArrowDownLeft className="text-dynamic-accent h-4 w-4 shrink-0" />
+          <div className="rounded-2xl border border-[#97f2cc]/30 bg-[#97f2cc]/10 px-4 py-3 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#E4E4E7]">
+              <ArrowDownLeft className="h-4 w-4 text-[#97f2cc] shrink-0" />
               <span className="truncate">{t('loans.totalReceivable')}</span>
             </span>
-            <span className="font-display text-base font-semibold text-dynamic-accent tabular-nums shrink-0">
+            <span className="font-display text-base font-semibold text-[#97f2cc] tabular-nums shrink-0">
               {formatCurrencyAmount(summary.totalReceivable, globalCurrency)}
             </span>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.06] bg-black/25 px-4 py-3 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#B8B8BE]">
-              <ArrowUpRight className="h-4 w-4 text-coral shrink-0" />
+          <div className="rounded-2xl border border-[#ef4444]/30 bg-[#ef4444]/10 px-4 py-3 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#E4E4E7]">
+              <ArrowUpRight className="h-4 w-4 text-[#ef4444] shrink-0" />
               <span className="truncate">{t('loans.totalPayable')}</span>
             </span>
-            <span className="font-display text-base font-semibold text-coral tabular-nums shrink-0">
+            <span className="font-display text-base font-semibold text-[#ef4444] tabular-nums shrink-0">
               {formatCurrencyAmount(summary.totalPayable, globalCurrency)}
             </span>
           </div>
@@ -671,7 +671,11 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
           <AnimatePresence mode="popLayout">
             {filteredAndSorted.map((loan) => {
               const cat = loan.categoryId
-                ? (user?.data.budgets ?? []).find((c) => c.id === loan.categoryId)
+                ? (user?.data.budgets ?? []).find(
+                    (c) =>
+                      c.id === loan.categoryId ||
+                      c.name.toLowerCase() === loan.categoryId?.toLowerCase()
+                  )
                 : undefined;
               return (
               <LoanCard
