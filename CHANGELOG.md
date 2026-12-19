@@ -3,6 +3,8 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-19
+- **Fintech-Grade Account Card Visual Motifs (`AccountCard.tsx`):**
+  - Elevated all 5 account types (`debit_card`, `cash`, `bank`, `digital_wallet`, `other`) with crisp, `pointer-events-none`, color-tinted inline SVG motifs and layered glass sheen while keeping text, badges, controls, and `tabular-nums` balances ultra-legible: metallic EMV chip + contactless waves + holographic arcs (`debit_card`), double-line banknote border + guilloché waves + currency medallion (`cash`), vertical hairline stripes + classical pediment/column bank facade (`bank`), dot-matrix grid + NFC rings + mobile-wallet silhouette (`digital_wallet`), and precision vault safe dial with radial tick marks (`other`).
 - **Loan Modal Icon Picker Removal & Dynamic Account/Category Slot (`LoanModal.tsx`):**
   - Removed the manual icon picker completely from `LoanModal.tsx` (loans automatically inherit their selected category's `iconId`, or default to `'landmark'` for account-linked loans, with automatic `#ef4444` / `#97f2cc` semantic coloring).
   - Reused the right-hand slot next to `Principal` dynamically based on the `affectsAccountOnCreate` checkbox: shows the **Account** `GlassSelectModal` (`z-[9999]`) when checked, and the **Category** `GlassSelectModal` (`z-[9999]`) when unchecked, eliminating layout jumping and orphaned state.
