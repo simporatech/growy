@@ -3,9 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-21
-- **Public Unauthenticated `/pricing` Page (`PricingPage.tsx`, `legalRoute.ts`, `App.tsx`):**
-  - Added public `/pricing` route intercepted before the auth gate (`usePricingRoute`) for Paddle Live verification, pulling real prices and quotas straight from `PLAN_DEFINITIONS` (`Free` `$0`, `Growy Plus` `$4.99/mo` or `$39.99/yr`, `Growy Pro` `$9.99/mo` or `$79.99/yr` with 30-day free trial).
-  - Included Monthly/Yearly toggle, `EN`/`ES` switch, CTAs to `/`, SIMPORA Tech footer (`jdubon@simpora.dev`), and links to `/terms`, `/privacy`, and `/refund`.
+- **Reuse Existing `UpgradeModal` on `/pricing` (`App.tsx`, `UpgradeModal.tsx`, `AppShell.tsx`):**
+  - Removed the standalone `PricingPage.tsx` component and wired `/pricing` directly to open Growy's existing **`Choose Your Growy Plan` (`UpgradeModal`)** over `AppShell` (authenticated) or `AuthScreen` (unauthenticated, no login required to inspect plans & prices).
+  - Unauthenticated plan clicks and closing the modal on `/pricing` cleanly navigate back to `/` (or `/overview` when authenticated) via `history.replaceState`.
 - **Dedicated Clean URLs, Browser History Sync & Dynamic Bilingual `<title>` (`src/utils/appRoute.ts`, `AppShell.tsx`):**
   - Mapped every section to its canonical URL (`/overview`, `/accounts`, `/transactions`, `/budgets`, `/recurring`, `/deferred`, `/loans`, `/intelligence`, `/settings`, `/admin`) with `history.pushState` / `replaceState`, `popstate` Back/Forward sync, unknown-route redirect to `/overview`, and refresh (`F5`) persistence (backed by existing `vercel.json` SPA rewrite).
   - Hardened the `/admin` Super-Admin guard to wait on `hasLoadedSubscription` so refreshing `/admin` as an admin never redirects prematurely.

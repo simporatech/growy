@@ -14,7 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { isPaddleConfigured, openPaddleCheckout } from '../../utils/paddle';
-import { navigateToPath } from '../../utils/legalRoute';
+import { isPricingPath, navigateToPath } from '../../utils/legalRoute';
 
 export function UpgradeModal() {
   const { user } = useAuth();
@@ -79,7 +79,20 @@ export function UpgradeModal() {
     }
   };
 
+  const handleDismiss = () => {
+    closeUpgradeModal();
+    if (typeof window !== 'undefined' && isPricingPath(window.location.pathname)) {
+      const target = user ? '/overview' : '/';
+      window.history.replaceState({}, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+  };
+
   const handlePlanSelect = (targetTier: PlanTier) => {
+    if (!user) {
+      handleDismiss();
+      return;
+    }
     if (targetTier === tier) return;
     if (TIER_RANK[targetTier] < TIER_RANK[tier]) {
       setPendingDowngradeTier(targetTier);
@@ -109,7 +122,7 @@ export function UpgradeModal() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          onClick={closeUpgradeModal}
+          onClick={handleDismiss}
           className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md"
         >
           <motion.div
@@ -147,7 +160,7 @@ export function UpgradeModal() {
 
                 <button
                   type="button"
-                  onClick={closeUpgradeModal}
+                  onClick={handleDismiss}
                   aria-label="Close"
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.04] text-[#B8B8BE] hover:text-white active:scale-95 transition-all"
                 >
@@ -267,7 +280,15 @@ export function UpgradeModal() {
                     </ul>
                   </div>
 
-                  {tier === 'free' ? (
+                  {!user ? (
+                    <button
+                      type="button"
+                      onClick={() => handlePlanSelect('free')}
+                      className="h-11 w-full rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-colors"
+                    >
+                      {locale === 'es' ? 'Comenzar gratis' : 'Start Free'}
+                    </button>
+                  ) : tier === 'free' ? (
                     <div className="h-11 flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-sm font-medium text-[#B8B8BE]">
                       {t('billing.currentPlan')}
                     </div>

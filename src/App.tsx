@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CurrencyProvider } from './context/CurrencyContext';
-import { SubscriptionProvider } from './context/SubscriptionContext';
+import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { AuthScreen } from './components/auth/AuthScreen';
@@ -10,7 +10,6 @@ import { DeviceLimitModal } from './components/auth/DeviceLimitModal';
 import { UpgradeModal } from './components/common/UpgradeModal';
 import { AppShell } from './components/layout/AppShell';
 import { LegalPage } from './components/legal/LegalPage';
-import { PricingPage } from './components/legal/PricingPage';
 import { useLegalRoute, usePricingRoute } from './utils/legalRoute';
 
 interface ErrorBoundaryState {
@@ -55,7 +54,8 @@ class AppErrorBoundary extends React.Component<
 
 function AppContent() {
   const { user, isLoading, passwordResetSuccess, clearPasswordResetSuccess } = useAuth();
-  const { t } = useLanguage();
+  const { openUpgradeModal } = useSubscription();
+  const { locale, t } = useLanguage();
   const legalDoc = useLegalRoute();
   const isPricing = usePricingRoute();
 
@@ -65,9 +65,12 @@ function AppContent() {
     return () => window.clearTimeout(timer);
   }, [passwordResetSuccess, clearPasswordResetSuccess]);
 
-  if (isPricing) {
-    return <PricingPage />;
-  }
+  useEffect(() => {
+    if (isPricing) {
+      openUpgradeModal();
+      document.title = locale === 'es' ? 'Precios · Growy' : 'Pricing · Growy';
+    }
+  }, [isPricing, openUpgradeModal, locale]);
 
   if (legalDoc) {
     return <LegalPage doc={legalDoc} />;

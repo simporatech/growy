@@ -30,6 +30,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
 import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscriptionAutomation';
 import { NavTab, TAB_PATHS, resolveTabFromPath } from '../../utils/appRoute';
+import { isPricingPath } from '../../utils/legalRoute';
 import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
@@ -185,12 +186,15 @@ export function AppShell() {
   // Redirect unknown paths cleanly to /overview and sync browser Back/Forward (popstate)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const { tab, isKnown } = resolveTabFromPath(window.location.pathname);
-    if (!isKnown || window.location.pathname === '/') {
-      window.history.replaceState({ tab }, '', TAB_PATHS[tab]);
+    if (!isPricingPath(window.location.pathname)) {
+      const { tab, isKnown } = resolveTabFromPath(window.location.pathname);
+      if (!isKnown || window.location.pathname === '/') {
+        window.history.replaceState({ tab }, '', TAB_PATHS[tab]);
+      }
     }
 
     const handlePopState = () => {
+      if (isPricingPath(window.location.pathname)) return;
       const resolved = resolveTabFromPath(window.location.pathname);
       setActiveTabState(resolved.tab);
       if (!resolved.isKnown) {
