@@ -396,4 +396,98 @@ $$;
 revoke all on function public.complete_user_tour(text) from public;
 grant execute on function public.complete_user_tour(text) to authenticated;
 
+-- Unique Usernames as Primary Login Identifier (legacy emails allowed via backfill)
+alter table public.user_subscriptions
+  add column if not exists username text;
+
+create unique index if not exists idx_user_subscriptions_username_unique
+  on public.user_subscriptions (lower(btrim(username)))
+  where username is not null;
+
+-- Check username availability (safe for anon & authenticated, exposes zero emails)
+create or replace function public.check_username_available(p_username text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_norm text := lower(btrim(coalesce(p_username, '')));
+  v_uid uuid := auth.uid();
+  v_exists boolean;
+begin
+  if v_norm = '' then
+    return false;
+  end if;
+
+  if left(v_norm, 1) = '@' and position('@' in substr(v_norm, 2)) = 0 then
+    v_norm := substr(v_norm, 2);
+  end if;
+
+  if v_norm !~ '^[a-z0-9._-]{3,24}$' then
+    return false;
+  end if;
+
+  select exists(
+    select 1
+    from public.user_subscriptions us
+    where lower(btrim(us.username)) = v_norm
+      and (v_uid is null or us.user_id <> v_uid)
+  ) into v_exists;
+
+  return not v_exists;
+end;
+$$;
+
+revoke all on function public.check_username_available(text) from public;
+grant execute on function public.check_username_available(text) to anon, authenticated;
+
+-- Update authenticated user's own username (enforces format & uniqueness)
+create or replace function public.update_own_username(p_username text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_norm text := lower(btrim(coalesce(p_username, '')));
+  v_email text;
+begin
+  if v_uid is null then
+    raise exception 'UNAUTHORIZED';
+  end if;
+
+  if left(v_norm, 1) = '@' and position('@' in substr(v_norm, 2)) = 0 then
+    v_norm := substr(v_norm, 2);
+  end if;
+
+  select lower(btrim(email)) into v_email from auth.users where id = v_uid;
+
+  if v_norm !~ '^[a-z0-9._-]{3,24}$' and (v_email is null or v_norm <> v_email) then
+    raise exception 'INVALID_USERNAME';
+  end if;
+
+  if exists(
+    select 1
+    from public.user_subscriptions us
+    where lower(btrim(us.username)) = v_norm
+      and us.user_id <> v_uid
+  ) then
+    raise exception 'USERNAME_TAKEN';
+  end if;
+
+  insert into public.user_subscriptions (user_id, username)
+  values (v_uid, v_norm)
+  on conflict (user_id) do update
+  set username = v_norm;
+
+  return v_norm;
+end;
+$$;
+
+revoke all on function public.update_own_username(text) from public;
+grant execute on function public.update_own_username(text) to authenticated;
+
+
 

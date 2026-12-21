@@ -244,6 +244,10 @@ Deno.serve(async (req) => {
       return {
         id: u.id,
         email: u.email ?? '',
+        username:
+          typeof sub.username === 'string' && sub.username.trim().length > 0
+            ? sub.username.trim().toLowerCase()
+            : (u.email ?? '').trim().toLowerCase(),
         locale: sub.locale === 'es' ? 'es' : 'en',
         createdAt: u.created_at,
         lastActiveAt,
@@ -302,20 +306,46 @@ Deno.serve(async (req) => {
   if (action === 'create_user') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const rawUsername = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+    const normalizedUsername = rawUsername
+      ? rawUsername.startsWith('@') && !rawUsername.slice(1).includes('@')
+        ? rawUsername.slice(1)
+        : rawUsername
+      : email;
     const tier = typeof body.tier === 'string' ? body.tier : 'free';
     const grantSuperAdmin = Boolean(body.grantSuperAdmin);
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return jsonResponse({ error: 'Valid email is required' }, 400);
     }
+    if (
+      !/^[a-z0-9._-]{3,24}$/.test(normalizedUsername) &&
+      normalizedUsername !== email
+    ) {
+      return jsonResponse(
+        { error: 'Username must be 3-24 characters (letters, numbers, ., _, -)' },
+        400
+      );
+    }
     if (password.length < 6) {
       return jsonResponse({ error: 'Password must be at least 6 characters' }, 400);
+    }
+
+    const { data: takenRow } = await supabaseAdmin
+      .from('user_subscriptions')
+      .select('user_id')
+      .eq('username', normalizedUsername)
+      .maybeSingle<{ user_id: string }>();
+
+    if (takenRow) {
+      return jsonResponse({ error: 'Username is already taken' }, 409);
     }
 
     const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
+      user_metadata: { username: normalizedUsername },
     });
 
     if (createErr || !created.user) {
@@ -328,6 +358,7 @@ Deno.serve(async (req) => {
 
     const { error: subErr } = await supabaseAdmin.from('user_subscriptions').upsert({
       user_id: newUid,
+      username: normalizedUsername,
       plan_tier: planTier,
       status: 'active',
       is_lifetime: isLifetime,

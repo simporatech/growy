@@ -40,6 +40,7 @@ import { GlassSelectModal } from '../common/GlassSelectModal';
 interface AdminUserRow {
   id: string;
   email: string;
+  username?: string;
   locale: 'en' | 'es';
   createdAt: string;
   lastActiveAt: string;
@@ -194,6 +195,7 @@ export function AdminPanelView() {
   // Create User Modal & Custom Select Pickers
   const [createOpen, setCreateOpen] = useState(false);
   const [newEmail, setNewEmail] = useState('');
+  const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newTier, setNewTier] = useState<'free' | 'plus' | 'pro' | 'lifetime'>('free');
   const [newSuperAdmin, setNewSuperAdmin] = useState(false);
@@ -418,12 +420,14 @@ export function AdminPanelView() {
       const res = (await callAdminApi({
         action: 'create_user',
         email: newEmail,
+        username: newUsername.trim() || undefined,
         password: newPassword,
         tier: newTier,
         grantSuperAdmin: newSuperAdmin,
       })) as { emailSent?: boolean; emailError?: string | null } | undefined;
       setCreateOpen(false);
       setNewEmail('');
+      setNewUsername('');
       setNewPassword('');
       setNewSuperAdmin(false);
       if (res?.emailSent === false) {
@@ -868,7 +872,10 @@ export function AdminPanelView() {
                         </span>
                       </div>
                       <p className="text-xs text-[#B8B8BE] tabular-nums">
-                        ID: <span className="font-mono">{u.id.slice(0, 8)}…</span> ·{' '}
+                        <span className="font-mono text-[#97f2cc]/90">
+                          @{u.username || u.email}
+                        </span>{' '}
+                        · ID: <span className="font-mono">{u.id.slice(0, 8)}…</span> ·{' '}
                         {t('admin.lastActive')}: {u.lastActiveAt.slice(0, 10)} ({u.daysInactive}d) ·{' '}
                         {u.isExemptFromPurge ? (
                           <span className="text-dynamic-accent">{t('admin.exemptPurge')}</span>
@@ -1047,6 +1054,22 @@ export function AdminPanelView() {
 
                     <div>
                       <label className="block text-xs font-medium text-[#B8B8BE] mb-1.5">
+                        {t('auth.usernameLabel')} ({t('admin.optionalLabel')})
+                      </label>
+                      <input
+                        type="text"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={newUsername}
+                        onChange={(e) => setNewUsername(e.target.value)}
+                        placeholder={t('admin.createUserUsernamePlaceholder')}
+                        className="focus-dynamic-accent w-full rounded-xl bg-black/30 border border-white/[0.08] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/30 outline-none transition-all"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#B8B8BE] mb-1.5">
                         {t('auth.passwordLabel')}
                       </label>
                       <input
@@ -1154,6 +1177,9 @@ export function AdminPanelView() {
                         <h2 className="font-display text-lg font-semibold text-white truncate">
                           {managingUser.email}
                         </h2>
+                        <p className="text-xs text-[#97f2cc]/90 font-mono truncate">
+                          @{managingUser.username || managingUser.email}
+                        </p>
                         <p className="text-xs text-[#B8B8BE] font-mono truncate">{managingUser.id}</p>
                       </div>
                       <button

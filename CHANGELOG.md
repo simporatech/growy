@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-21
+- **Unique Usernames (`username`) as Primary Login Identifier (`schema.sql`, `resolve-username-login`, `admin-api`, `username.ts`, `AuthContext.tsx`, `AuthScreen.tsx`, `SubscriptionContext.tsx`, `SettingsView.tsx`, `AdminPanelView.tsx`, `en.ts`, `es.ts`):**
+  - Added unique case-insensitive `username` column on `public.user_subscriptions` (applied to `qixxtepmlubcchknzgbr`, backfilling all 3 existing users to `LOWER(TRIM(email))`), plus `check_username_available(text)` and `update_own_username(text)` RPCs.
+  - Created and deployed `resolve-username-login` Edge Function (`qixxtepmlubcchknzgbr`) resolving `username` → `email` and verifying credentials server-side with generic `401 Invalid username or password` errors (zero email leaks to anonymous clients).
+  - Updated `AuthScreen` (`Sign In` asks for `Username`; `Sign Up` requires `Username` + `Email` + `Password` with live availability check; `Forgot Password` stays email-based), `SettingsView` (live username editor + availability check), and `AdminPanelView` / `admin-api` (`Username` field on `+ Create User`, defaulting to email if blank, and `@username` displayed in user cards and `Manage User`).
 - **Reuse Existing `UpgradeModal` on `/pricing` (`App.tsx`, `UpgradeModal.tsx`, `AppShell.tsx`):**
   - Removed the standalone `PricingPage.tsx` component and wired `/pricing` directly to open Growy's existing **`Choose Your Growy Plan` (`UpgradeModal`)** over `AppShell` (authenticated) or `AuthScreen` (unauthenticated, no login required to inspect plans & prices).
   - Unauthenticated plan clicks and closing the modal on `/pricing` cleanly navigate back to `/` (or `/overview` when authenticated) via `history.replaceState`.

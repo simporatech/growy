@@ -31,6 +31,7 @@ interface UserSubscriptionRow {
   grace_period_ends_at?: string | null;
   is_lifetime?: boolean;
   is_super_admin?: boolean;
+  username?: string | null;
   completed_tours?: string[] | null;
   ai_questions_used: number;
   ai_questions_reset_at: string;
@@ -59,6 +60,8 @@ interface SubscriptionContextValue {
   graceDaysLeft: number | null;
   isLifetime: boolean;
   isSuperAdmin: boolean;
+  username: string;
+  updateUsername: (nextUsername: string) => Promise<{ ok: boolean; error?: string }>;
   hasPaddleCustomer: boolean;
   hasPaddleSubscription: boolean;
   limits: PlanLimits;
@@ -171,6 +174,22 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
       if (!error && data) {
         setRow(data);
+        // Backfill username from auth metadata if user just signed up & confirmed email
+        if (!data.username && user?.id) {
+          const { data: authData } = await supabase.auth.getUser();
+          const metaUsername =
+            typeof authData?.user?.user_metadata?.username === 'string'
+              ? authData.user.user_metadata.username.trim().toLowerCase()
+              : '';
+          if (metaUsername) {
+            const { data: saved } = await supabase.rpc('update_own_username', {
+              p_username: metaUsername,
+            });
+            if (typeof saved === 'string') {
+              setRow({ ...data, username: saved });
+            }
+          }
+        }
       } else {
         setRow(null);
       }
@@ -427,6 +446,29 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         graceDaysLeft,
         isLifetime,
         isSuperAdmin,
+        username: row?.username?.trim() || user?.email || '',
+        updateUsername: async (nextUsername: string) => {
+          if (!isSupabaseConfigured || !supabase || !user?.id) {
+            return { ok: false, error: 'auth.errorGeneric' };
+          }
+          const { data: saved, error: rpcErr } = await supabase.rpc('update_own_username', {
+            p_username: nextUsername,
+          });
+          if (rpcErr) {
+            const msg = rpcErr.message.toUpperCase();
+            if (msg.includes('USERNAME_TAKEN')) {
+              return { ok: false, error: 'auth.errorUsernameTaken' };
+            }
+            if (msg.includes('INVALID_USERNAME')) {
+              return { ok: false, error: 'auth.errorInvalidUsername' };
+            }
+            return { ok: false, error: rpcErr.message || 'auth.errorGeneric' };
+          }
+          const normalizedSaved = typeof saved === 'string' ? saved : nextUsername.trim().toLowerCase();
+          setRow((prev) => (prev ? { ...prev, username: normalizedSaved } : prev));
+          void supabase.auth.updateUser({ data: { username: normalizedSaved } }).catch(() => {});
+          return { ok: true };
+        },
         hasPaddleCustomer: !isLifetime && Boolean(row?.paddle_customer_id),
         hasPaddleSubscription: !isLifetime && Boolean(row?.paddle_subscription_id),
         limits,

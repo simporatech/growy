@@ -24,13 +24,14 @@ import {
   X,
 } from 'lucide-react';
 import { getSwatchCheckColor } from '../../config/colors';
+import { isValidStandardUsername, normalizeUsername } from '../../utils/username';
 import { useAuth } from '../../context/AuthContext';
 import { getPlanLimits } from '../../config/plans';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
-import { isSupabaseConfigured } from '../../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { UserDeviceSession } from '../../utils/deviceSession';
 import { navigateToPath } from '../../utils/legalRoute';
 import { formatRelativeActive } from '../auth/DeviceLimitModal';
@@ -92,7 +93,83 @@ export function SettingsView() {
     resumeSubscription,
     openBillingPortal,
     triggerTourReplay,
+    username: currentUsername,
+    updateUsername,
   } = useSubscription();
+
+  const [usernameInput, setUsernameInput] = useState(currentUsername);
+  const [usernameStatus, setUsernameStatus] = useState<
+    'idle' | 'checking' | 'available' | 'taken' | 'invalid'
+  >('idle');
+  const [isSavingUsername, setIsSavingUsername] = useState(false);
+  const [usernameFeedback, setUsernameFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setUsernameInput(currentUsername);
+  }, [currentUsername]);
+
+  useEffect(() => {
+    const norm = normalizeUsername(usernameInput);
+    const currentNorm = normalizeUsername(currentUsername);
+    if (!norm || norm === currentNorm) {
+      setUsernameStatus('idle');
+      return;
+    }
+    if (!isValidStandardUsername(norm)) {
+      setUsernameStatus('invalid');
+      return;
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      setUsernameStatus('idle');
+      return;
+    }
+    let cancelled = false;
+    setUsernameStatus('checking');
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const { data, error: rpcErr } = await supabase!.rpc('check_username_available', {
+          p_username: norm,
+        });
+        if (cancelled) return;
+        if (rpcErr) {
+          setUsernameStatus('idle');
+        } else {
+          setUsernameStatus(data ? 'available' : 'taken');
+        }
+      })();
+    }, 320);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [usernameInput, currentUsername]);
+
+  const handleSaveUsername = async () => {
+    const norm = normalizeUsername(usernameInput);
+    setUsernameFeedback(null);
+    if (!isValidStandardUsername(norm)) {
+      setUsernameFeedback({ type: 'error', message: t('auth.errorInvalidUsername') });
+      return;
+    }
+    setIsSavingUsername(true);
+    const res = await updateUsername(norm);
+    setIsSavingUsername(false);
+    if (res.ok) {
+      setUsernameStatus('idle');
+      setUsernameFeedback({ type: 'success', message: t('settings.usernameSaved') });
+    } else {
+      const msg =
+        res.error === 'auth.errorUsernameTaken'
+          ? t('auth.errorUsernameTaken')
+          : res.error === 'auth.errorInvalidUsername'
+            ? t('auth.errorInvalidUsername')
+            : res.error || t('auth.errorGeneric');
+      setUsernameFeedback({ type: 'error', message: msg });
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
@@ -484,6 +561,71 @@ export function SettingsView() {
             <div className="rounded-2xl border border-white/[0.06] bg-black/20 px-4 py-3">
               <p className="text-[13px] font-medium text-[#B8B8BE]">{t('settings.memberEmail')}</p>
               <p className="mt-0.5 text-sm font-medium text-white">{user?.email}</p>
+            </div>
+            <div className="rounded-2xl border border-white/[0.06] bg-black/20 px-4 py-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-medium text-[#B8B8BE]">{t('auth.usernameLabel')}</p>
+                <span className="text-[11px] font-mono text-[#8E8E93]">@{currentUsername}</span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={usernameInput}
+                  onChange={(e) => {
+                    setUsernameInput(e.target.value);
+                    setUsernameFeedback(null);
+                  }}
+                  placeholder={t('auth.usernamePlaceholder')}
+                  className="focus-dynamic-accent flex-1 h-11 rounded-xl bg-black/30 border border-white/[0.08] px-3.5 text-base sm:text-sm text-white placeholder:text-white/30 outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    isSavingUsername ||
+                    normalizeUsername(usernameInput) === normalizeUsername(currentUsername) ||
+                    usernameStatus === 'taken' ||
+                    usernameStatus === 'invalid' ||
+                    usernameStatus === 'checking'
+                  }
+                  onClick={() => void handleSaveUsername()}
+                  style={{ color: 'var(--accent-foreground)' }}
+                  className="bg-dynamic-accent h-11 shrink-0 rounded-xl px-4 text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-opacity disabled:opacity-40 whitespace-nowrap"
+                >
+                  {isSavingUsername ? t('admin.saving') : t('settings.saveUsername')}
+                </button>
+              </div>
+              <p className="text-[11px] text-[#8E8E93]">{t('settings.usernameHint')}</p>
+              {usernameStatus !== 'idle' && (
+                <p
+                  className={`text-[11px] font-medium ${
+                    usernameStatus === 'available'
+                      ? 'text-[#97f2cc]'
+                      : usernameStatus === 'taken' || usernameStatus === 'invalid'
+                        ? 'text-coral'
+                        : 'text-[#A3A3A3]'
+                  }`}
+                >
+                  {usernameStatus === 'checking'
+                    ? t('auth.usernameChecking')
+                    : usernameStatus === 'available'
+                      ? t('auth.usernameAvailable')
+                      : usernameStatus === 'taken'
+                        ? t('auth.errorUsernameTaken')
+                        : t('auth.errorInvalidUsername')}
+                </p>
+              )}
+              {usernameFeedback && (
+                <p
+                  className={`text-[12px] font-medium ${
+                    usernameFeedback.type === 'success' ? 'text-[#97f2cc]' : 'text-coral'
+                  }`}
+                >
+                  {usernameFeedback.message}
+                </p>
+              )}
             </div>
           </div>
         </motion.section>

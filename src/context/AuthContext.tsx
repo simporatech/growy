@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isValidStandardUsername, normalizeUsername } from '../utils/username';
 import {
   CloudSyncStatus,
   deleteCloudVault,
@@ -77,6 +78,7 @@ interface GrowyBackupFile {
 
 interface CreateAccountInput {
   fullName: string;
+  username?: string;
   email: string;
   pin: string;
   language?: Locale;
@@ -674,18 +676,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signIn = useCallback(
-    async (email: string, pin: string) => {
-      const normalized = normalizeEmail(email);
+    async (usernameOrEmail: string, pin: string) => {
+      const normalized = normalizeUsername(usernameOrEmail);
 
       if (isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: normalized,
-          password: pin,
-        });
-        if (error || !data.user) {
-          throw error ? mapSupabaseAuthError(error) : new Error('auth.errorInvalidCredentials');
+        const { data: fnData, error: fnErr } = await supabase.functions.invoke(
+          'resolve-username-login',
+          {
+            body: { username: normalized, password: pin },
+          }
+        );
+
+        const payload = fnData as
+          | {
+              ok?: boolean;
+              error?: string;
+              session?: { access_token: string; refresh_token: string };
+            }
+          | null;
+
+        if (fnErr || !payload?.ok || !payload.session) {
+          const msg = (payload?.error ?? fnErr?.message ?? '').toLowerCase();
+          if (msg.includes('email not confirmed')) {
+            throw new Error('auth.errorEmailNotConfirmed');
+          }
+          throw new Error('auth.errorInvalidCredentials');
         }
-        const rec = ensureLocalRecordForCloudUser(data.user);
+
+        const { data: sessionData, error: sessionErr } = await supabase.auth.setSession({
+          access_token: payload.session.access_token,
+          refresh_token: payload.session.refresh_token,
+        });
+
+        if (sessionErr || !sessionData.user) {
+          throw new Error('auth.errorInvalidCredentials');
+        }
+
+        const rec = ensureLocalRecordForCloudUser(sessionData.user);
         const profile = toPublicProfile(rec);
         const reg = await registerOrTouchDeviceSession(profile.id);
         if (!reg.allowed) {
@@ -876,6 +903,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           input.language === 'es' || input.language === 'en'
             ? input.language
             : detected.language;
+        const normalizedUsername = input.username ? normalizeUsername(input.username) : normalized;
+        if (input.username && !isValidStandardUsername(normalizedUsername)) {
+          throw new Error('auth.errorInvalidUsername');
+        }
+        if (input.username) {
+          const { data: available } = await supabase.rpc('check_username_available', {
+            p_username: normalizedUsername,
+          });
+          if (available === false) {
+            throw new Error('auth.errorUsernameTaken');
+          }
+        }
         const { data, error } = await supabase.auth.signUp({
           email: normalized,
           password: input.pin,
@@ -883,6 +922,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             data: {
               full_name: input.fullName.trim(),
               locale: initialLocale,
+              username: normalizedUsername,
             },
           },
         });
@@ -891,6 +931,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (!data.user) {
           throw new Error('auth.errorGeneric');
+        }
+        if (data.session) {
+          await supabase.rpc('update_own_username', { p_username: normalizedUsername });
         }
 
         const record: StoredUserRecord = {

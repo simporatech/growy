@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  AtSign,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -16,7 +17,14 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { Locale, useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { navigateToPath } from '../../utils/legalRoute';
+import {
+  isValidEmailFormat,
+  isValidLoginIdentifier,
+  isValidStandardUsername,
+  normalizeUsername,
+} from '../../utils/username';
 
 type AuthMode = 'signin' | 'signup';
 type RecoveryStep = 'request' | 'verify' | 'new_password';
@@ -41,6 +49,8 @@ const KNOWN_ERROR_KEYS = new Set<string>([
   'auth.errorEmailNotConfirmed',
   'auth.errorPasswordLength',
   'auth.errorAccountExists',
+  'auth.errorUsernameTaken',
+  'auth.errorInvalidUsername',
   'auth.errorGeneric',
 ]);
 
@@ -62,6 +72,10 @@ export function AuthScreen() {
   const [mode, setMode] = useState<AuthMode>('signin');
 
   const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [usernameStatus, setUsernameStatus] = useState<
+    'idle' | 'checking' | 'available' | 'taken' | 'invalid'
+  >('idle');
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
@@ -120,17 +134,69 @@ export function AuthScreen() {
 
   const validateForm = (): string | null => {
     const trimmedEmail = email.trim();
-    if (mode === 'signup' && fullName.trim().length < 2) {
-      return t('auth.errorNameLength');
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      return t('auth.errorInvalidEmail');
+    const normUsername = normalizeUsername(username);
+    if (mode === 'signin') {
+      if (!isValidLoginIdentifier(normUsername)) {
+        return t('auth.errorInvalidUsername');
+      }
+    } else {
+      if (fullName.trim().length < 2) {
+        return t('auth.errorNameLength');
+      }
+      if (!isValidStandardUsername(normUsername)) {
+        return t('auth.errorInvalidUsername');
+      }
+      if (usernameStatus === 'taken') {
+        return t('auth.errorUsernameTaken');
+      }
+      if (!isValidEmailFormat(trimmedEmail)) {
+        return t('auth.errorInvalidEmail');
+      }
     }
     if (pin.length < 6) {
       return t('auth.errorPasswordLength');
     }
     return null;
   };
+
+  useEffect(() => {
+    if (mode !== 'signup') {
+      setUsernameStatus('idle');
+      return;
+    }
+    const norm = normalizeUsername(username);
+    if (!norm) {
+      setUsernameStatus('idle');
+      return;
+    }
+    if (!isValidStandardUsername(norm)) {
+      setUsernameStatus('invalid');
+      return;
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      setUsernameStatus('available');
+      return;
+    }
+    let cancelled = false;
+    setUsernameStatus('checking');
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const { data, error: rpcErr } = await supabase!.rpc('check_username_available', {
+          p_username: norm,
+        });
+        if (cancelled) return;
+        if (rpcErr) {
+          setUsernameStatus('idle');
+        } else {
+          setUsernameStatus(data ? 'available' : 'taken');
+        }
+      })();
+    }, 320);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mode, username]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,9 +212,9 @@ export function AuthScreen() {
     setIsSubmitting(true);
     try {
       if (mode === 'signin') {
-        await signIn(email, pin);
+        await signIn(username, pin);
       } else {
-        await createAccount({ fullName, email, pin, language: locale });
+        await createAccount({ fullName, username, email, pin, language: locale });
       }
     } catch (err) {
       if (err instanceof Error) {
@@ -888,22 +954,79 @@ export function AuthScreen() {
                 </AnimatePresence>
 
                 <motion.div layout="position">
-                  <label htmlFor="growy-email" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
-                    {t('auth.emailLabel')}
+                  <label htmlFor="growy-username" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
+                    {t('auth.usernameLabel')}
                   </label>
                   <div className="group relative">
-                    <Mail className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
+                    <AtSign className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
                     <input
-                      id="growy-email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder={t('auth.emailPlaceholder')}
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      id="growy-username"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder={
+                        mode === 'signin'
+                          ? t('auth.usernameLoginPlaceholder')
+                          : t('auth.usernamePlaceholder')
+                      }
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
                       className="focus-dynamic-accent w-full rounded-xl bg-black/25 border border-white/[0.08] pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/25 outline-none transition-all duration-200"
                     />
                   </div>
+                  {mode === 'signup' && usernameStatus !== 'idle' && (
+                    <p
+                      className={`mt-1 text-[11px] font-medium ${
+                        usernameStatus === 'available'
+                          ? 'text-[#97f2cc]'
+                          : usernameStatus === 'taken' || usernameStatus === 'invalid'
+                            ? 'text-coral'
+                            : 'text-[#A3A3A3]'
+                      }`}
+                    >
+                      {usernameStatus === 'checking'
+                        ? t('auth.usernameChecking')
+                        : usernameStatus === 'available'
+                          ? t('auth.usernameAvailable')
+                          : usernameStatus === 'taken'
+                            ? t('auth.errorUsernameTaken')
+                            : t('auth.errorInvalidUsername')}
+                    </p>
+                  )}
                 </motion.div>
+
+                <AnimatePresence initial={false}>
+                  {mode === 'signup' && (
+                    <motion.div
+                      key="email-signup-field"
+                      initial={{ opacity: 0, height: 0, y: -8 }}
+                      animate={{ opacity: 1, height: 'auto', y: 0 }}
+                      exit={{ opacity: 0, height: 0, y: -8 }}
+                      transition={CARD_LAYOUT_SPRING}
+                      className="overflow-hidden"
+                    >
+                      <div className="pb-0.5">
+                        <label htmlFor="growy-email" className="block text-xs font-medium text-[#A3A3A3] mb-1.5">
+                          {t('auth.emailLabel')}
+                        </label>
+                        <div className="group relative">
+                          <Mail className="group-focus-dynamic-accent pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A3A3A3] transition-colors duration-200" />
+                          <input
+                            id="growy-email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder={t('auth.emailPlaceholder')}
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            className="focus-dynamic-accent w-full rounded-xl bg-black/25 border border-white/[0.08] pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-white/25 outline-none transition-all duration-200"
+                          />
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <motion.div layout="position">
                   <div className="flex items-center justify-between mb-1.5">
