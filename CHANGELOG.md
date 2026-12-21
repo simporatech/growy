@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-21
+- **Dedicated Clean URLs, Browser History Sync & Dynamic Bilingual `<title>` (`src/utils/appRoute.ts`, `AppShell.tsx`):**
+  - Mapped every section to its canonical URL (`/overview`, `/accounts`, `/transactions`, `/budgets`, `/recurring`, `/deferred`, `/loans`, `/intelligence`, `/settings`, `/admin`) with `history.pushState` / `replaceState`, `popstate` Back/Forward sync, unknown-route redirect to `/overview`, and refresh (`F5`) persistence (backed by existing `vercel.json` SPA rewrite).
+  - Hardened the `/admin` Super-Admin guard to wait on `hasLoadedSubscription` so refreshing `/admin` as an admin never redirects prematurely.
+  - Added dynamic bilingual `document.title` updates (`${t(TITLE_KEYS[activeTab])} · Growy`) synced with both active section and `EN`/`ES` locale.
 - **Eliminate Hover Glow Flicker Across Header, Theme Accent & Glass Cards (`index.css`, `AppShell.tsx`, `SettingsView.tsx`, `SubscriptionCard.tsx`, `LoanCard.tsx`, `DeferredView.tsx`):**
   - Removed the two large `blur-3xl` fixed ambient orbs behind `.glass-card` headers in `AppShell.tsx` (retaining `.ambient-bg`'s static CSS radial gradients) and updated `.glass-card` in `src/index.css` to `bg-[#333333]/55 backdrop-blur-md` with `isolation: isolate` to stop Chromium `backdrop-filter` tile repaint flickering on hover.
   - Replaced `layoutId="swatch-active-ring"` + `hover:scale-105` on `SettingsView` Theme Accent swatches with crisp, zero-flicker rings (`hover:ring-2 hover:ring-white/40 transition-shadow duration-150`), and replaced broad `transition-all` on glass card/header surfaces (`SettingsView`, `AppShell`, `SubscriptionCard`, `LoanCard`, `DeferredView`) with targeted `transition-colors duration-150`.

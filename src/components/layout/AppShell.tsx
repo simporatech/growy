@@ -29,6 +29,7 @@ import { useSubscription } from '../../context/SubscriptionContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
 import { AutoBillingResult, processDueSubscriptions } from '../../utils/subscriptionAutomation';
+import { NavTab, TAB_PATHS, resolveTabFromPath } from '../../utils/appRoute';
 import { AccountsView } from '../accounts/AccountsView';
 import { BudgetsView } from '../budgets/BudgetsView';
 import { AutoBillingToast } from '../common/AutoBillingToast';
@@ -42,17 +43,18 @@ import { SettingsView } from '../settings/SettingsView';
 import { SubscriptionsView } from '../subscriptions/SubscriptionsView';
 import { TransactionsView } from '../transactions/TransactionsView';
 
-type NavTab =
-  | 'accounts'
-  | 'transactions'
-  | 'budgets'
-  | 'subscriptions'
-  | 'deferred'
-  | 'loans'
-  | 'intelligence'
-  | 'overview'
-  | 'settings'
-  | 'admin';
+const TITLE_KEYS: Record<NavTab, TranslationKey> = {
+  overview: 'nav.overview',
+  accounts: 'nav.accounts',
+  transactions: 'nav.transactions',
+  budgets: 'nav.budgets',
+  subscriptions: 'nav.subscriptions',
+  deferred: 'nav.deferred',
+  loans: 'nav.loans',
+  intelligence: 'nav.intelligence',
+  settings: 'nav.settings',
+  admin: 'admin.title',
+};
 
 interface NavItem {
   id: Exclude<NavTab, 'settings' | 'admin'>;
@@ -156,26 +158,62 @@ export function AppShell() {
     graceDaysLeft,
     isLifetime,
     isSuperAdmin,
-    isLoading: isSubscriptionLoading,
+    hasLoadedSubscription,
     lockedIds,
     openUpgradeModal,
     openBillingPortal,
   } = useSubscription();
-  const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<NavTab>(() =>
-    typeof window !== 'undefined' && window.location.pathname === '/admin' ? 'admin' : 'overview'
-  );
+  const { locale, t } = useLanguage();
+  const [activeTab, setActiveTabState] = useState<NavTab>(() => {
+    if (typeof window === 'undefined') return 'overview';
+    return resolveTabFromPath(window.location.pathname).tab;
+  });
 
-  // Route guard: redirect non-Super-Admins away from /admin immediately
-  useEffect(() => {
-    if (isSubscriptionLoading) return;
-    if (activeTab === 'admin' && !isSuperAdmin) {
-      setActiveTab('overview');
-      if (typeof window !== 'undefined' && window.location.pathname === '/admin') {
-        window.history.replaceState({}, '', '/');
+  const setActiveTab = useCallback((tab: NavTab, options?: { replace?: boolean }) => {
+    setActiveTabState(tab);
+    if (typeof window === 'undefined') return;
+    const nextPath = TAB_PATHS[tab];
+    if (window.location.pathname !== nextPath) {
+      if (options?.replace) {
+        window.history.replaceState({ tab }, '', nextPath);
+      } else {
+        window.history.pushState({ tab }, '', nextPath);
       }
     }
-  }, [activeTab, isSuperAdmin, isSubscriptionLoading]);
+  }, []);
+
+  // Redirect unknown paths cleanly to /overview and sync browser Back/Forward (popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const { tab, isKnown } = resolveTabFromPath(window.location.pathname);
+    if (!isKnown || window.location.pathname === '/') {
+      window.history.replaceState({ tab }, '', TAB_PATHS[tab]);
+    }
+
+    const handlePopState = () => {
+      const resolved = resolveTabFromPath(window.location.pathname);
+      setActiveTabState(resolved.tab);
+      if (!resolved.isKnown) {
+        window.history.replaceState({ tab: 'overview' }, '', TAB_PATHS.overview);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Dynamic bilingual <title> synchronized with active section and language
+  useEffect(() => {
+    document.title = `${t(TITLE_KEYS[activeTab])} · Growy`;
+  }, [activeTab, locale, t]);
+
+  // Route guard: redirect non-Super-Admins away from /admin once subscription loads
+  useEffect(() => {
+    if (!hasLoadedSubscription) return;
+    if (activeTab === 'admin' && !isSuperAdmin) {
+      setActiveTab('overview', { replace: true });
+    }
+  }, [activeTab, isSuperAdmin, hasLoadedSubscription, setActiveTab]);
   const [logoSrc, setLogoSrc] = useState('/assets/brand/growy-logo.svg');
   const [autoBillingResult, setAutoBillingResult] = useState<AutoBillingResult | null>(null);
   const [highlightedLoanId, setHighlightedLoanId] = useState<string | null>(null);
