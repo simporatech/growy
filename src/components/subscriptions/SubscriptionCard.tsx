@@ -121,7 +121,7 @@ export function SubscriptionCard({
       animate={{ opacity: subscription.isActive ? 1 : 0.55, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-      className={`glass-card relative overflow-hidden p-6 flex flex-col justify-between gap-5 transition-all duration-300 ${
+      className={`glass-card relative overflow-hidden p-6 flex flex-col justify-between gap-5 transition-colors duration-150 ${
         isHighlighted
           ? 'ring-2 ring-dynamic-accent shadow-[0_0_24px_-4px_var(--accent-color)]'
           : ''

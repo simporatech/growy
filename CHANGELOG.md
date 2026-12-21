@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-21
+- **Eliminate Hover Glow Flicker Across Header, Theme Accent & Glass Cards (`index.css`, `AppShell.tsx`, `SettingsView.tsx`, `SubscriptionCard.tsx`, `LoanCard.tsx`, `DeferredView.tsx`):**
+  - Removed the two large `blur-3xl` fixed ambient orbs behind `.glass-card` headers in `AppShell.tsx` (retaining `.ambient-bg`'s static CSS radial gradients) and updated `.glass-card` in `src/index.css` to `bg-[#333333]/55 backdrop-blur-md` with `isolation: isolate` to stop Chromium `backdrop-filter` tile repaint flickering on hover.
+  - Replaced `layoutId="swatch-active-ring"` + `hover:scale-105` on `SettingsView` Theme Accent swatches with crisp, zero-flicker rings (`hover:ring-2 hover:ring-white/40 transition-shadow duration-150`), and replaced broad `transition-all` on glass card/header surfaces (`SettingsView`, `AppShell`, `SubscriptionCard`, `LoanCard`, `DeferredView`) with targeted `transition-colors duration-150`.
 - **Admin Confirmation Emails & Auto-Detected Onboarding Language Picker (`mailer.ts`, `admin-api`, `schema.sql`, `AdminPanelView.tsx`, `GuidedTour.tsx`, `en.ts`, `es.ts`):**
   - Added `sendResendEmailWithResult()` and `sendAdminAccessConfirmationEmail()` in `supabase/functions/_shared/mailer.ts` (sends bilingual `ES`/`EN` access confirmation with `https://growy.simpora.dev` when locale is unset, or localized copy once set).
   - Updated `admin-api` (deployed to `qixxtepmlubcchknzgbr`) so `create_user` creates users with `locale: null` (made `user_subscriptions.locale` nullable in `schema.sql` and remote `qixxtepmlubcchknzgbr`) and automatically dispatches the confirmation email, returning `{ emailSent, emailError }`.

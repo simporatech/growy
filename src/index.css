@@ -72,8 +72,9 @@
   }
 
   .glass-card {
-    @apply bg-[#333333]/40 backdrop-blur-xl border border-white/[0.08] rounded-3xl;
-    box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.28);
+    @apply bg-[#333333]/55 backdrop-blur-md border border-white/[0.08] rounded-3xl;
+    isolation: isolate;
+    box-shadow: 0 20px 40px -14px rgba(0, 0, 0, 0.32);
   }
 }
 

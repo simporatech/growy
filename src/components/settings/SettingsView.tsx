@@ -259,7 +259,7 @@ export function SettingsView() {
           <button
             type="button"
             onClick={triggerTourReplay}
-            className="w-full sm:w-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-colors duration-150 whitespace-nowrap"
           >
             <Compass className="text-dynamic-accent h-4 w-4 shrink-0" />
             <span>{t('settings.replayTour')}</span>
@@ -268,7 +268,7 @@ export function SettingsView() {
           <button
             type="button"
             onClick={exportUserBackup}
-            className="w-full sm:w-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 text-sm font-medium text-white hover:bg-white/[0.1] active:scale-[0.98] transition-colors duration-150 whitespace-nowrap"
           >
             <Download className="text-dynamic-accent h-4 w-4 shrink-0" />
             <span>{t('accounts.export')}</span>
@@ -308,16 +308,13 @@ export function SettingsView() {
                   title={preset.name}
                   aria-label={preset.name}
                   aria-pressed={isSelected}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95"
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-shadow duration-150 ${
+                    isSelected
+                      ? 'ring-2 ring-white ring-offset-2 ring-offset-[#2A2A2D]'
+                      : 'hover:ring-2 hover:ring-white/40'
+                  }`}
                   style={{ backgroundColor: preset.hex }}
                 >
-                  {isSelected && (
-                    <motion.span
-                      layoutId="swatch-active-ring"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute -inset-1 rounded-full border-2 border-white"
-                    />
-                  )}
                   {isSelected && (
                     <Check
                       className="relative z-10 h-4 w-4 stroke-[2.5]"

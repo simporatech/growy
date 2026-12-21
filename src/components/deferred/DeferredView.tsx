@@ -696,7 +696,7 @@ export function DeferredView({
                 key={plan.id}
                 id={`deferred-card-${plan.id}`}
                 layout
-                className={`glass-card p-5 sm:p-6 space-y-4 transition-all ${
+                className={`glass-card p-5 sm:p-6 space-y-4 transition-colors duration-150 ${
                   highlightedDeferredId === plan.id
                     ? 'border-dynamic-accent ring-1 ring-[#97f2cc]/40'
                     : ''

@@ -282,18 +282,6 @@ export function AppShell() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="ambient-bg relative h-screen overflow-hidden overflow-x-hidden w-full flex flex-col lg:flex-row">
-        {/* Multi-layered Ambient Light Orbs for Glass Refraction (exclusively --accent-color) */}
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-          <div
-            className="absolute -top-36 -left-28 h-[460px] w-[460px] rounded-full blur-3xl"
-            style={{ backgroundColor: 'color-mix(in srgb, var(--accent-color) 11%, transparent)' }}
-          />
-          <div
-            className="absolute -bottom-32 -right-24 h-[460px] w-[460px] rounded-full blur-3xl"
-            style={{ backgroundColor: 'color-mix(in srgb, var(--accent-color) 7%, transparent)' }}
-          />
-        </div>
-
         {/* Desktop Floating Glass Sidebar (250px expanded <-> 76px collapsed) */}
         <motion.aside
           initial={{ x: -16, opacity: 0, width: collapsed ? 76 : 250 }}
@@ -631,7 +619,7 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => openUpgradeModal()}
-              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold backdrop-blur-xl transition-all active:scale-95 ${
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-colors duration-150 active:scale-95 ${
                 tier === 'free'
                   ? 'border-white/[0.1] bg-[#2C2C2E]/70 text-white/90'
                   : 'border-dynamic-accent bg-dynamic-accent-subtle text-dynamic-accent'
@@ -680,7 +668,7 @@ export function AppShell() {
                 setActiveTab('settings');
               }}
               aria-label={t('nav.settings')}
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl border backdrop-blur-xl transition-all active:scale-95 ${
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition-colors duration-150 active:scale-95 ${
                 activeTab === 'settings'
                   ? 'border-dynamic-accent bg-dynamic-accent-soft text-dynamic-accent'
                   : 'border-white/[0.08] bg-[#333333]/40 text-[#B8B8BE] hover:text-white'

@@ -97,7 +97,7 @@ export function LoanCard({
       animate={{ opacity: settled ? 0.72 : 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-      className={`glass-card relative overflow-hidden p-6 flex flex-col justify-between gap-5 transition-all ${
+      className={`glass-card relative overflow-hidden p-6 flex flex-col justify-between gap-5 transition-colors duration-150 ${
         loan.direction === 'payable'
           ? 'border-[#ef4444]/25'
           : 'border-[#97f2cc]/25'
