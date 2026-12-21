@@ -10,7 +10,8 @@ import { DeviceLimitModal } from './components/auth/DeviceLimitModal';
 import { UpgradeModal } from './components/common/UpgradeModal';
 import { AppShell } from './components/layout/AppShell';
 import { LegalPage } from './components/legal/LegalPage';
-import { useLegalRoute } from './utils/legalRoute';
+import { PricingPage } from './components/legal/PricingPage';
+import { useLegalRoute, usePricingRoute } from './utils/legalRoute';
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -56,12 +57,17 @@ function AppContent() {
   const { user, isLoading, passwordResetSuccess, clearPasswordResetSuccess } = useAuth();
   const { t } = useLanguage();
   const legalDoc = useLegalRoute();
+  const isPricing = usePricingRoute();
 
   useEffect(() => {
     if (!passwordResetSuccess) return;
     const timer = window.setTimeout(() => clearPasswordResetSuccess(), 5000);
     return () => window.clearTimeout(timer);
   }, [passwordResetSuccess, clearPasswordResetSuccess]);
+
+  if (isPricing) {
+    return <PricingPage />;
+  }
 
   if (legalDoc) {
     return <LegalPage doc={legalDoc} />;
