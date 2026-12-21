@@ -1,4 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  EmailLocale,
+  sendAdminAccessConfirmationEmail,
+} from '../_shared/mailer.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -298,7 +302,6 @@ Deno.serve(async (req) => {
   if (action === 'create_user') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const locale = body.locale === 'es' ? 'es' : 'en';
     const tier = typeof body.tier === 'string' ? body.tier : 'free';
     const grantSuperAdmin = Boolean(body.grantSuperAdmin);
 
@@ -313,7 +316,6 @@ Deno.serve(async (req) => {
       email,
       password,
       email_confirm: true,
-      user_metadata: { locale },
     });
 
     if (createErr || !created.user) {
@@ -331,7 +333,7 @@ Deno.serve(async (req) => {
       is_lifetime: isLifetime,
       is_super_admin: grantSuperAdmin,
       paddle_subscription_id: isLifetime ? `lifetime_${newUid}` : null,
-      locale,
+      locale: null,
       last_active_at: new Date().toISOString(),
     });
 
@@ -339,7 +341,18 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: subErr.message }, 500);
     }
 
-    return jsonResponse({ ok: true, userId: newUid });
+    const emailRes = await sendAdminAccessConfirmationEmail({
+      to: email,
+      locale: null,
+      isNewUser: true,
+    });
+
+    return jsonResponse({
+      ok: true,
+      userId: newUid,
+      emailSent: emailRes.ok,
+      emailError: emailRes.error ?? null,
+    });
   }
 
   const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId : '';
@@ -447,6 +460,42 @@ Deno.serve(async (req) => {
       );
     if (error) return jsonResponse({ error: error.message }, 500);
     return jsonResponse({ ok: true });
+  }
+
+  if (action === 'send_confirmation_email' || action === 'sendConfirmationEmail') {
+    const { data: targetUserData, error: targetUserErr } =
+      await supabaseAdmin.auth.admin.getUserById(targetUserId);
+    if (targetUserErr || !targetUserData?.user?.email) {
+      return jsonResponse({ error: targetUserErr?.message ?? 'Target user email not found' }, 404);
+    }
+
+    const { data: targetSub } = await supabaseAdmin
+      .from('user_subscriptions')
+      .select('locale')
+      .eq('user_id', targetUserId)
+      .maybeSingle<{ locale: string | null }>();
+
+    const subLocale: EmailLocale | null =
+      targetSub?.locale === 'es' || targetSub?.locale === 'en' ? targetSub.locale : null;
+
+    const emailRes = await sendAdminAccessConfirmationEmail({
+      to: targetUserData.user.email,
+      locale: subLocale,
+      isNewUser: false,
+    });
+
+    if (!emailRes.ok) {
+      return jsonResponse(
+        { ok: false, error: emailRes.error ?? 'Failed to send confirmation email' },
+        500
+      );
+    }
+
+    return jsonResponse({
+      ok: true,
+      email: targetUserData.user.email,
+      emailSent: true,
+    });
   }
 
   if (action === 'delete_user') {

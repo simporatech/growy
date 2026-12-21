@@ -13,6 +13,7 @@ import {
   HardDrive,
   Loader2,
   LogOut,
+  Mail,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -194,10 +195,8 @@ export function AdminPanelView() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [newLocale, setNewLocale] = useState<'en' | 'es'>('en');
   const [newTier, setNewTier] = useState<'free' | 'plus' | 'pro' | 'lifetime'>('free');
   const [newSuperAdmin, setNewSuperAdmin] = useState(false);
-  const [localeSelectOpen, setLocaleSelectOpen] = useState(false);
   const [tierSelectOpen, setTierSelectOpen] = useState(false);
 
   // Manage User Modal
@@ -295,11 +294,6 @@ export function AdminPanelView() {
     ],
     [t]
   );
-
-  const localeOptions: DropdownOption[] = [
-    { id: 'en', label: 'English (EN)' },
-    { id: 'es', label: 'Español (ES)' },
-  ];
 
   const createTierOptions: DropdownOption[] = [
     { id: 'free', label: 'Free' },
@@ -421,22 +415,46 @@ export function AdminPanelView() {
     setBusyAction('create_user');
     setError(null);
     try {
-      await callAdminApi({
+      const res = (await callAdminApi({
         action: 'create_user',
         email: newEmail,
         password: newPassword,
-        locale: newLocale,
         tier: newTier,
         grantSuperAdmin: newSuperAdmin,
-      });
+      })) as { emailSent?: boolean; emailError?: string | null } | undefined;
       setCreateOpen(false);
       setNewEmail('');
       setNewPassword('');
       setNewSuperAdmin(false);
-      setToast(t('admin.toast.userCreated'));
+      if (res?.emailSent === false) {
+        setToast(
+          t('admin.toast.userCreatedEmailFailed').replace(
+            '{error}',
+            res.emailError ?? 'Unknown error'
+          )
+        );
+      } else {
+        setToast(t('admin.toast.userCreatedEmailSent'));
+      }
       await loadOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create user');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSendConfirmation = async (target: AdminUserRow) => {
+    setBusyAction(`confirm_${target.id}`);
+    setError(null);
+    try {
+      await callAdminApi({
+        action: 'send_confirmation_email',
+        targetUserId: target.id,
+      });
+      setToast(t('admin.toast.confirmationSent').replace('{email}', target.email));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('admin.toast.confirmationFailed'));
     } finally {
       setBusyAction(null);
     }
@@ -875,6 +893,19 @@ export function AdminPanelView() {
                     </span>
                     <button
                       type="button"
+                      onClick={() => void handleSendConfirmation(u)}
+                      disabled={busyAction === `confirm_${u.id}`}
+                      className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-semibold text-white hover:bg-white/[0.1] active:scale-95 transition-all whitespace-nowrap disabled:opacity-50"
+                    >
+                      {busyAction === `confirm_${u.id}` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-dynamic-accent" />
+                      ) : (
+                        <Mail className="h-3.5 w-3.5 text-dynamic-accent" />
+                      )}
+                      <span>{t('admin.sendConfirmation')}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void handleToggleLifetime(u)}
                       disabled={busyAction === `lifetime_${u.id}`}
                       className="min-h-[44px] sm:min-h-[38px] rounded-xl border border-dynamic-accent/35 bg-dynamic-accent-subtle px-3.5 text-xs font-semibold text-dynamic-accent hover:opacity-90 active:scale-95 transition-all whitespace-nowrap"
@@ -1028,37 +1059,23 @@ export function AdminPanelView() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-[#B8B8BE] mb-1.5">
-                          Locale
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setLocaleSelectOpen(true)}
-                          className="focus-dynamic-accent w-full h-11 flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.08] px-3.5 text-sm font-medium text-white hover:border-white/[0.18] transition-all"
-                        >
-                          <span className="truncate">
-                            {localeOptions.find((o) => o.id === newLocale)?.label}
-                          </span>
-                          <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
-                        </button>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-[#B8B8BE] mb-1.5">
-                          Plan
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setTierSelectOpen(true)}
-                          className="focus-dynamic-accent w-full h-11 flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.08] px-3.5 text-sm font-medium text-white hover:border-white/[0.18] transition-all"
-                        >
-                          <span className="truncate">
-                            {createTierOptions.find((o) => o.id === newTier)?.label}
-                          </span>
-                          <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
-                        </button>
-                      </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#B8B8BE] mb-1.5">
+                        Plan
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setTierSelectOpen(true)}
+                        className="focus-dynamic-accent w-full h-11 flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.08] px-3.5 text-sm font-medium text-white hover:border-white/[0.18] transition-all"
+                      >
+                        <span className="truncate">
+                          {createTierOptions.find((o) => o.id === newTier)?.label}
+                        </span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
+                      </button>
+                      <p className="mt-1.5 text-[11px] text-[#8E8E93]">
+                        {t('admin.createUserLanguageHint')}
+                      </p>
                     </div>
 
                     <label className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-black/25 p-3.5 cursor-pointer select-none">
@@ -1097,15 +1114,6 @@ export function AdminPanelView() {
           </AnimatePresence>,
           document.body
         )}
-
-      <GlassSelectModal
-        isOpen={localeSelectOpen}
-        title="Locale"
-        value={newLocale}
-        options={localeOptions}
-        onSelect={(v) => setNewLocale(v as 'en' | 'es')}
-        onClose={() => setLocaleSelectOpen(false)}
-      />
 
       <GlassSelectModal
         isOpen={tierSelectOpen}
@@ -1216,6 +1224,20 @@ export function AdminPanelView() {
                         {managingUser.id === user?.id && managingUser.isSuperAdmin && (
                           <span className="text-[10px] opacity-80">{t('admin.selfProtected')}</span>
                         )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleSendConfirmation(managingUser)}
+                        disabled={busyAction === `confirm_${managingUser.id}`}
+                        className="min-h-[44px] w-full flex items-center gap-2 rounded-xl border border-dynamic-accent/30 bg-dynamic-accent-subtle px-4 text-xs font-semibold text-dynamic-accent hover:opacity-90 disabled:opacity-50"
+                      >
+                        {busyAction === `confirm_${managingUser.id}` ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Mail className="h-4 w-4" />
+                        )}
+                        <span>{t('admin.sendConfirmation')}</span>
                       </button>
 
                       <button

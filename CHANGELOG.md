@@ -2,6 +2,13 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-21
+- **Admin Confirmation Emails & Auto-Detected Onboarding Language Picker (`mailer.ts`, `admin-api`, `schema.sql`, `AdminPanelView.tsx`, `GuidedTour.tsx`, `en.ts`, `es.ts`):**
+  - Added `sendResendEmailWithResult()` and `sendAdminAccessConfirmationEmail()` in `supabase/functions/_shared/mailer.ts` (sends bilingual `ES`/`EN` access confirmation with `https://growy.simpora.dev` when locale is unset, or localized copy once set).
+  - Updated `admin-api` (deployed to `qixxtepmlubcchknzgbr`) so `create_user` creates users with `locale: null` (made `user_subscriptions.locale` nullable in `schema.sql` and remote `qixxtepmlubcchknzgbr`) and automatically dispatches the confirmation email, returning `{ emailSent, emailError }`.
+  - Added `send_confirmation_email` action in `admin-api` (strictly `is_super_admin`-gated) and **`Send Confirmation` / `Enviar confirmación`** buttons on each user card and inside the `Manage User` modal in `AdminPanelView.tsx`; removed the manual Locale selector from `+ Create User`.
+  - Added Step 0 (`core-language`) to `GuidedTour.tsx` with auto-detected device language (`navigator.language`, mapping `es*` → `'es'`, else `'en'`) and one-tap **`Español` / `English`** live switch that persists to `localStorage` and `public.user_subscriptions.locale`.
+
 ## 2026-12-19
 - **Fintech-Grade Account Card Visual Motifs (`AccountCard.tsx`):**
   - Elevated all 5 account types (`debit_card`, `cash`, `bank`, `digital_wallet`, `other`) with crisp, `pointer-events-none`, color-tinted inline SVG motifs and layered glass sheen while keeping text, badges, controls, and `tabular-nums` balances ultra-legible: metallic EMV chip + contactless waves + holographic arcs (`debit_card`), double-line banknote border + guilloché waves + currency medallion (`cash`), vertical hairline stripes + classical pediment/column bank facade (`bank`), dot-matrix grid + NFC rings + mobile-wallet silhouette (`digital_wallet`), and precision vault safe dial with radial tick marks (`other`).

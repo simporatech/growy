@@ -7,13 +7,14 @@ import {
   Check,
   Compass,
   Crown,
+  Globe,
   Sparkles,
   X,
 } from 'lucide-react';
 import { PlanTier } from '../../config/plans';
 import { useAuth } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
-import { useLanguage } from '../../i18n/LanguageContext';
+import { Locale, useLanguage } from '../../i18n/LanguageContext';
 import { TranslationKey } from '../../i18n/locales/en';
 
 export type TourNavTab =
@@ -38,7 +39,21 @@ interface TourStep {
   tierTag: 'core' | 'plus' | 'pro';
 }
 
+function detectBrowserLocale(): Locale {
+  if (typeof navigator === 'undefined') return 'en';
+  return navigator.language?.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
 const CORE_STEPS: TourStep[] = [
+  {
+    id: 'core-language',
+    badgeKey: 'tour.badge.core',
+    titleKey: 'tour.core.language.title',
+    bodyKey: 'tour.core.language.body',
+    targetTab: 'overview',
+    targetSelector: '',
+    tierTag: 'core',
+  },
   {
     id: 'core-overview',
     badgeKey: 'tour.badge.core',
@@ -159,9 +174,10 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
     tourReplayNonce,
     upgradeModalOpen,
   } = useSubscription();
-  const { t } = useLanguage();
+  const { locale, setLocale, t } = useLanguage();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedLang, setSelectedLang] = useState<Locale>(() => detectBrowserLocale());
   const [steps, setSteps] = useState<TourStep[]>([]);
   const [toursToMark, setToursToMark] = useState<PlanTier[]>([]);
   const [stepIndex, setStepIndex] = useState(0);
@@ -218,6 +234,11 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
 
     const { nextSteps, mark } = buildTourForTier(needCore, needPlus || needPro ? tier : 'free');
     if (nextSteps.length > 0) {
+      if (needCore) {
+        const detected = detectBrowserLocale();
+        setSelectedLang(detected);
+        setLocale(detected);
+      }
       setSteps(nextSteps);
       setToursToMark(mark);
       setStepIndex(0);
@@ -232,6 +253,7 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
     completedTours,
     tier,
     buildTourForTier,
+    setLocale,
   ]);
 
   // Manual replay trigger from Settings
@@ -241,16 +263,17 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
     if (!user) return;
 
     const { nextSteps, mark } = buildTourForTier(true, tier);
+    setSelectedLang(locale);
     setSteps(nextSteps);
     setToursToMark(mark);
     setStepIndex(0);
     setIsOpen(true);
-  }, [tourReplayNonce, user, tier, buildTourForTier]);
+  }, [tourReplayNonce, user, tier, locale, buildTourForTier]);
 
   const currentStep = steps[stepIndex] ?? null;
 
   const measureTarget = useCallback(() => {
-    if (!isOpen || !currentStep) {
+    if (!isOpen || !currentStep || !currentStep.targetSelector) {
       setSpotlightRect(null);
       return;
     }
@@ -279,6 +302,11 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
 
     if (activeTab !== currentStep.targetTab) {
       onNavigate(currentStep.targetTab);
+    }
+
+    if (!currentStep.targetSelector) {
+      setSpotlightRect(null);
+      return;
     }
 
     const scrollTimer = window.setTimeout(() => {
@@ -316,12 +344,15 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
   }, [isOpen, measureTarget]);
 
   const handleCloseAndComplete = useCallback(() => {
+    if (currentStep?.id === 'core-language') {
+      setLocale(selectedLang);
+    }
     setIsOpen(false);
     setSpotlightRect(null);
     if (toursToMark.length > 0) {
       void markToursCompleted(toursToMark);
     }
-  }, [toursToMark, markToursCompleted]);
+  }, [currentStep?.id, selectedLang, setLocale, toursToMark, markToursCompleted]);
 
   // Escape key dismisses & marks completed
   useEffect(() => {
@@ -487,6 +518,35 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
               {t(currentStep.bodyKey)}
             </p>
 
+            {/* Step 0 Language Picker (Auto-detected + live switch) */}
+            {currentStep.id === 'core-language' && (
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                {(['es', 'en'] as const).map((langOption) => {
+                  const active = selectedLang === langOption;
+                  return (
+                    <button
+                      key={langOption}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLang(langOption);
+                        setLocale(langOption);
+                      }}
+                      aria-pressed={active}
+                      className={`min-h-[48px] flex items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold transition-all active:scale-[0.98] ${
+                        active
+                          ? 'border-[#97f2cc]/60 bg-[#97f2cc]/15 text-[#97f2cc]'
+                          : 'border-white/[0.1] bg-black/25 text-white hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <Globe className="h-4 w-4 shrink-0" />
+                      <span>{langOption === 'es' ? 'Español' : 'English'}</span>
+                      {active && <Check className="h-4 w-4 shrink-0 stroke-[2.5]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Progress bar */}
             <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div
@@ -520,7 +580,12 @@ export function GuidedTour({ activeTab, onNavigate }: GuidedTourProps) {
                 {!isLast ? (
                   <button
                     type="button"
-                    onClick={() => setStepIndex((i) => Math.min(steps.length - 1, i + 1))}
+                    onClick={() => {
+                      if (currentStep.id === 'core-language') {
+                        setLocale(selectedLang);
+                      }
+                      setStepIndex((i) => Math.min(steps.length - 1, i + 1));
+                    }}
                     style={{ color: 'var(--accent-foreground)' }}
                     className="bg-dynamic-accent min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap"
                   >

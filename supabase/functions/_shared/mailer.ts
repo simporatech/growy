@@ -123,33 +123,50 @@ function wrapHtmlLayout(params: {
 </html>`;
 }
 
-async function sendResendEmail(to: string, subject: string, html: string): Promise<void> {
+async function sendResendEmailWithResult(
+  to: string,
+  subject: string,
+  html: string
+): Promise<{ ok: boolean; error?: string }> {
   const apiKey = Deno.env.get('RESEND_API_KEY')?.trim();
   if (!apiKey || !to) {
-    console.warn('Skipping email send (missing RESEND_API_KEY or recipient):', subject);
-    return;
+    const msg = !apiKey ? 'Missing RESEND_API_KEY' : 'Missing recipient email';
+    console.warn('Skipping email send:', msg, subject);
+    return { ok: false, error: msg };
   }
 
-  const res = await fetch(RESEND_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: FROM_ADDRESS,
-      to: [to],
-      subject,
-      html,
-    }),
-  });
+  try {
+    const res = await fetch(RESEND_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: FROM_ADDRESS,
+        to: [to],
+        subject,
+        html,
+      }),
+    });
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.error('Resend API error:', res.status, errText);
-  } else {
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error('Resend API error:', res.status, errText);
+      return { ok: false, error: `Resend API error (${res.status}): ${errText || 'Send failed'}` };
+    }
+
     console.log('Resend email sent:', subject, 'to', to);
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Network error sending email';
+    console.error('Resend fetch error:', msg);
+    return { ok: false, error: msg };
   }
+}
+
+async function sendResendEmail(to: string, subject: string, html: string): Promise<void> {
+  await sendResendEmailWithResult(to, subject, html);
 }
 
 export async function sendSubscriptionConfirmedEmail(params: {
@@ -428,4 +445,87 @@ export async function sendAccountDeletedEmail(params: {
   });
 
   await sendResendEmail(params.to, subject, html);
+}
+
+export async function sendAdminAccessConfirmationEmail(params: {
+  to: string;
+  locale?: EmailLocale | null;
+  isNewUser?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  const isBilingual = params.locale !== 'en' && params.locale !== 'es';
+  const layoutLocale: EmailLocale = params.locale === 'es' ? 'es' : 'en';
+
+  const subject = isBilingual
+    ? params.isNewUser
+      ? 'Tu cuenta de Growy está lista · Your Growy account is ready'
+      : 'Confirmación de acceso a Growy · Growy access confirmation'
+    : layoutLocale === 'es'
+      ? params.isNewUser
+        ? 'Tu cuenta de Growy está lista'
+        : 'Confirmación de acceso a Growy'
+      : params.isNewUser
+        ? 'Your Growy account is ready'
+        : 'Your Growy access confirmation';
+
+  const badge = isBilingual
+    ? 'Acceso Confirmado · Access Confirmed'
+    : layoutLocale === 'es'
+      ? 'Acceso Confirmado'
+      : 'Access Confirmed';
+
+  const title = isBilingual
+    ? params.isNewUser
+      ? 'Bienvenido a Growy / Welcome to Growy'
+      : 'Tu acceso a Growy / Your Growy access'
+    : layoutLocale === 'es'
+      ? params.isNewUser
+        ? 'Bienvenido a Growy'
+        : 'Confirma tu acceso a Growy'
+      : params.isNewUser
+        ? 'Welcome to Growy'
+        : 'Your Growy access is confirmed';
+
+  const bodyHtml = isBilingual
+    ? `
+      <p style="margin:0 0 10px;"><strong>ES:</strong> Tu cuenta de Growy ha sido ${params.isNewUser ? 'creada y confirmada' : 'confirmada'}. Ya puedes ingresar con tu correo <strong>${params.to}</strong> y elegir tu idioma al iniciar el tour guiado.</p>
+      <p style="margin:0 0 16px;"><strong>EN:</strong> Your Growy account has been ${params.isNewUser ? 'created and confirmed' : 'confirmed'}. You can sign in using <strong>${params.to}</strong> and choose your preferred language during the guided tour.</p>
+      <div style="background-color:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.6;">
+        <div><span style="color:#A1A1AA;">Email / Correo:</span> <strong style="color:#FFFFFF;">${params.to}</strong></div>
+        <div><span style="color:#A1A1AA;">App URL:</span> <a href="${APP_URL}" style="color:#97f2cc;text-decoration:none;font-weight:600;">${APP_URL}</a></div>
+      </div>
+    `
+    : layoutLocale === 'es'
+      ? `
+      <p style="margin:0 0 14px;">Tu cuenta de Growy ha sido ${params.isNewUser ? 'creada y confirmada' : 'confirmada'}. Ya puedes iniciar sesión con tu correo electrónico y acceder directamente a la aplicación.</p>
+      <div style="background-color:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.6;">
+        <div><span style="color:#A1A1AA;">Correo:</span> <strong style="color:#FFFFFF;">${params.to}</strong></div>
+        <div><span style="color:#A1A1AA;">Acceso directo:</span> <a href="${APP_URL}" style="color:#97f2cc;text-decoration:none;font-weight:600;">${APP_URL}</a></div>
+      </div>
+    `
+      : `
+      <p style="margin:0 0 14px;">Your Growy account has been ${params.isNewUser ? 'created and confirmed' : 'confirmed'}. You can sign in with your email and access Growy right away.</p>
+      <div style="background-color:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.6;">
+        <div><span style="color:#A1A1AA;">Email:</span> <strong style="color:#FFFFFF;">${params.to}</strong></div>
+        <div><span style="color:#A1A1AA;">Direct link:</span> <a href="${APP_URL}" style="color:#97f2cc;text-decoration:none;font-weight:600;">${APP_URL}</a></div>
+      </div>
+    `;
+
+  const ctaLabel = isBilingual
+    ? 'Abrir Growy · Open Growy'
+    : layoutLocale === 'es'
+      ? 'Abrir Growy'
+      : 'Open Growy';
+
+  const html = wrapHtmlLayout({
+    locale: layoutLocale,
+    preheader: subject,
+    badge,
+    badgeTone: 'mint',
+    title,
+    bodyHtml,
+    ctaLabel,
+    ctaUrl: APP_URL,
+  });
+
+  return await sendResendEmailWithResult(params.to, subject, html);
 }

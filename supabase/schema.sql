@@ -246,9 +246,12 @@ $$;
 revoke all on function public.touch_user_activity() from public;
 grant execute on function public.touch_user_activity() to authenticated;
 
--- User Preferred Email Locale ('en' | 'es')
+-- User Preferred Email Locale ('en' | 'es' | null when unset until Onboarding Tour)
 alter table public.user_subscriptions
-  add column if not exists locale text not null default 'en' check (locale in ('en', 'es'));
+  add column if not exists locale text check (locale in ('en', 'es'));
+alter table public.user_subscriptions
+  alter column locale drop not null,
+  alter column locale drop default;
 
 -- Secure RPC to persist the authenticated user's preferred email locale
 create or replace function public.set_user_locale(p_locale text)
