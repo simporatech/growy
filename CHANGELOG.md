@@ -3,6 +3,8 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-22
+- **Decluttered Collapsed Desktop Sidebar (`AppShell.tsx`):**
+  - Hidden the Subscription/Plan crown button, Cloud Sync indicator, and Sign Out button when the desktop sidebar is collapsed (`collapsed === true`), keeping core nav items, user avatar, Settings gear button (now with `transition-colors duration-150`), and expand/collapse toggle cleanly spaced (`gap-2.5`). All three hidden controls remain visible and fully functional when expanded.
 - **Expanded 108-Icon Library & Accent-Insensitive Bilingual Search (`categoryIcons.ts`, `CategoryIconBadge.tsx`, `GlassSelectModal.tsx`, `CategoryModal.tsx`, `SubscriptionModal.tsx`, `en.ts`, `es.ts`):**
   - Expanded `CATEGORY_ICONS` from 52 to **108 practical personal-finance icons** (using existing `lucide-react` imports, zero new dependencies), preserving all legacy icon IDs and organized across 9 logical sections (`Food`, `Transport`, `Home`, `Health`, `Shopping`, `Finance`, `Work & Edu`, `Family & Travel`, `Digital`).
   - Added rich bilingual `EN`/`ES` labels, slang, and real-world synonym keywords on every icon, plus accent-/diacritic-insensitive search normalization inside `GlassSelectModal.tsx` (e.g., `"café"`/`"cafe"`, `"luz"`/`"electricity"`, `"carro"`/`"fuel"`, `"uni"`/`"tuition"`).

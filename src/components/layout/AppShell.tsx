@@ -466,44 +466,7 @@ export function AppShell() {
               }`}
             >
               {collapsed ? (
-                <div className="w-full flex flex-col items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openUpgradeModal()}
-                    aria-label={planBadgeLabel}
-                    className={`group relative flex h-9 w-11 mx-auto items-center justify-center rounded-xl border transition-all active:scale-95 ${
-                      tier === 'free'
-                        ? 'border-white/[0.08] bg-black/25 text-[#B8B8BE] hover:border-dynamic-accent hover:text-dynamic-accent'
-                        : 'border-dynamic-accent bg-dynamic-accent-subtle text-dynamic-accent'
-                    }`}
-                  >
-                    <Crown className="h-4 w-4" />
-                    <SidebarTooltip label={planBadgeLabel} show={collapsed} />
-                  </button>
-
-                  <div
-                    title={
-                      syncStatus === 'synced'
-                        ? t('sync.synced')
-                        : syncStatus === 'syncing'
-                          ? t('sync.syncing')
-                          : syncStatus === 'offline'
-                            ? t('sync.offline')
-                            : t('sync.localOnly')
-                    }
-                    className="flex h-8 w-11 mx-auto items-center justify-center rounded-xl border border-white/[0.06] bg-black/25"
-                  >
-                    {syncStatus === 'syncing' ? (
-                      <RefreshCw className="h-3.5 w-3.5 text-dynamic-accent animate-spin" />
-                    ) : syncStatus === 'offline' ? (
-                      <CloudOff className="h-3.5 w-3.5 text-coral" />
-                    ) : syncStatus === 'synced' ? (
-                      <Cloud className="h-3.5 w-3.5 text-dynamic-accent" />
-                    ) : (
-                      <Cloud className="h-3.5 w-3.5 text-[#8E8E93]" />
-                    )}
-                  </div>
-
+                <div className="w-full flex flex-col items-center gap-2.5">
                   <div
                     title={user?.fullName}
                     className="bg-dynamic-accent-soft text-dynamic-accent border-dynamic-accent flex h-11 w-11 mx-auto items-center justify-center rounded-2xl border text-[13px] font-display font-semibold select-none"
@@ -515,7 +478,7 @@ export function AppShell() {
                     type="button"
                     onClick={() => setActiveTab('settings')}
                     aria-label={t('nav.settings')}
-                    className={`group relative flex h-11 w-11 mx-auto items-center justify-center rounded-2xl transition-all active:scale-95 ${
+                    className={`group relative flex h-11 w-11 mx-auto items-center justify-center rounded-2xl transition-colors duration-150 active:scale-95 ${
                       activeTab === 'settings'
                         ? 'bg-dynamic-accent-soft text-dynamic-accent border-dynamic-accent border'
                         : 'text-[#B8B8BE] hover:bg-white/[0.08] hover:text-white'
@@ -523,16 +486,6 @@ export function AppShell() {
                   >
                     <Settings className="h-4 w-4" />
                     <SidebarTooltip label={t('nav.settings')} show={collapsed} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={signOut}
-                    aria-label={t('nav.signOut')}
-                    className="group relative flex h-11 w-11 mx-auto items-center justify-center rounded-2xl text-[#B8B8BE] hover:bg-coral/15 hover:text-coral transition-all active:scale-95"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <SidebarTooltip label={t('nav.signOut')} show={collapsed} />
                   </button>
                 </div>
               ) : (
