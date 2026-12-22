@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-22
+- **Safe 1-Click "Reassign & Delete" Category Workflow (`schema.sql`, `AuthContext.tsx`, `BudgetsView.tsx`, `en.ts`, `es.ts`):**
+  - Added atomic `SECURITY DEFINER` PostgreSQL RPC `public.reassign_and_delete_category(p_from_id, p_to_id)` in `supabase/schema.sql` (applied directly to `qixxtepmlubcchknzgbr`) updating `public.user_vaults` (`transactions`, `loans`, `subscriptions`, `deferredPlans`, `budgets`) and `public.deferred_plans` inside a single transaction.
+  - Added `reassignAndDeleteCategory(fromId, toId)` to `AuthContext.tsx` so local state, budgets, and charts update immediately after the atomic RPC succeeds (with local-only fallback).
+  - Updated `BudgetsView.tsx` delete flow: unused categories (`total === 0`) use the normal delete confirmation modal; in-use categories (`total > 0`) open a bilingual **"Reassign & Delete" / "Reasignar y eliminar"** modal showing exact linked counts (`transactions`, `loans`, `recurring`, `deferred plans`), a same-kind target category `GlassSelectModal` dropdown, permanent-move warning, and a crisp success toast.
 - **Standardized 20-Color Soft-Pastel Fintech Palette (`10 × 2`), Custom Hex Removal & Softened Expense/Loan Red (`src/config/colors.ts`, `ColorSwatchPicker.tsx`, `tailwind.config.js`, `SettingsView.tsx`, `AccountModal.tsx`, `CategoryModal.tsx`, `SubscriptionModal.tsx`, `LoanCard.tsx`, `LoansView.tsx`, `BudgetCard.tsx`, `CashFlowChart.tsx`, `BudgetsPulseCard.tsx`, `AdminPanelView.tsx`):**
   - Replaced `PRESET_COLORS` with the exact 20 curated soft-pastel fintech colors (`GROWY_COLOR_PALETTE`, `10 × 2` grid anchored by SIMPORA Mint `#97F2CC`).
   - Created reusable `<ColorSwatchPicker />` (`grid-cols-5 sm:grid-cols-10 gap-2.5`, crisp `ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a]`, dark `#111111` checkmark, zero flickering glow) and applied it across all 4 color pickers (`Settings`, `Accounts`, `Categories/Budgets & Goals`, `Recurring`).

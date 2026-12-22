@@ -489,5 +489,176 @@ $$;
 revoke all on function public.update_own_username(text) from public;
 grant execute on function public.update_own_username(text) to authenticated;
 
+-- Atomic Reassign & Delete Category RPC (runs inside a single Postgres transaction)
+create or replace function public.reassign_and_delete_category(
+  p_from_id text,
+  p_to_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_payload jsonb;
+  v_budgets jsonb;
+  v_to_name text;
+  v_txs jsonb := '[]'::jsonb;
+  v_loans jsonb := '[]'::jsonb;
+  v_subs jsonb := '[]'::jsonb;
+  v_deferred jsonb := '[]'::jsonb;
+  v_new_budgets jsonb := '[]'::jsonb;
+  v_tx_count integer := 0;
+  v_loan_count integer := 0;
+  v_sub_count integer := 0;
+  v_deferred_count integer := 0;
+  v_rel_deferred_count integer := 0;
+  v_from_name text;
+begin
+  if v_uid is null then
+    raise exception 'UNAUTHORIZED';
+  end if;
+
+  if p_from_id is null or btrim(p_from_id) = '' then
+    raise exception 'INVALID_CATEGORY';
+  end if;
+
+  if p_to_id is null or btrim(p_to_id) = '' or p_from_id = p_to_id then
+    raise exception 'INVALID_TARGET_CATEGORY';
+  end if;
+
+  select payload into v_payload
+  from public.user_vaults
+  where user_id = v_uid
+  for update;
+
+  if v_payload is null then
+    raise exception 'VAULT_NOT_FOUND';
+  end if;
+
+  v_budgets := coalesce(v_payload->'budgets', '[]'::jsonb);
+
+  select elem->>'name' into v_from_name
+  from jsonb_array_elements(v_budgets) elem
+  where elem->>'id' = p_from_id
+  limit 1;
+
+  select elem->>'name' into v_to_name
+  from jsonb_array_elements(v_budgets) elem
+  where elem->>'id' = p_to_id
+  limit 1;
+
+  if v_to_name is null then
+    raise exception 'TARGET_CATEGORY_NOT_FOUND';
+  end if;
+
+  -- Reassign transactions
+  select
+    coalesce(jsonb_agg(
+      case
+        when (elem->>'categoryId' = p_from_id)
+          or ((elem->>'categoryId' is null or elem->>'categoryId' = '') and v_from_name is not null and elem->>'category' = v_from_name)
+        then jsonb_set(jsonb_set(elem, '{categoryId}', to_jsonb(p_to_id), true), '{category}', to_jsonb(v_to_name), true)
+        else elem
+      end
+    ), '[]'::jsonb),
+    count(*) filter (
+      where (elem->>'categoryId' = p_from_id)
+        or ((elem->>'categoryId' is null or elem->>'categoryId' = '') and v_from_name is not null and elem->>'category' = v_from_name)
+    )
+  into v_txs, v_tx_count
+  from jsonb_array_elements(coalesce(v_payload->'transactions', '[]'::jsonb)) elem;
+
+  -- Reassign loans
+  select
+    coalesce(jsonb_agg(
+      case
+        when elem->>'categoryId' = p_from_id
+        then jsonb_set(elem, '{categoryId}', to_jsonb(p_to_id), true)
+        else elem
+      end
+    ), '[]'::jsonb),
+    count(*) filter (where elem->>'categoryId' = p_from_id)
+  into v_loans, v_loan_count
+  from jsonb_array_elements(coalesce(v_payload->'loans', '[]'::jsonb)) elem;
+
+  -- Reassign recurring rules (subscriptions)
+  select
+    coalesce(jsonb_agg(
+      (
+        case
+          when elem->>'categoryId' = p_from_id then jsonb_set(elem, '{categoryId}', to_jsonb(p_to_id), true)
+          else elem
+        end
+      ) || (
+        case
+          when elem->>'interestCategoryId' = p_from_id then jsonb_build_object('interestCategoryId', p_to_id)
+          else '{}'::jsonb
+        end
+      )
+    ), '[]'::jsonb),
+    count(*) filter (where elem->>'categoryId' = p_from_id or elem->>'interestCategoryId' = p_from_id)
+  into v_subs, v_sub_count
+  from jsonb_array_elements(coalesce(v_payload->'subscriptions', '[]'::jsonb)) elem;
+
+  -- Reassign deferredPlans inside vault JSONB
+  select
+    coalesce(jsonb_agg(
+      case
+        when elem->>'categoryId' = p_from_id
+        then jsonb_set(elem, '{categoryId}', to_jsonb(p_to_id), true)
+        else elem
+      end
+    ), '[]'::jsonb),
+    count(*) filter (where elem->>'categoryId' = p_from_id)
+  into v_deferred, v_deferred_count
+  from jsonb_array_elements(coalesce(v_payload->'deferredPlans', '[]'::jsonb)) elem;
+
+  -- Remove deleted category from budgets
+  select coalesce(jsonb_agg(elem), '[]'::jsonb)
+  into v_new_budgets
+  from jsonb_array_elements(v_budgets) elem
+  where elem->>'id' <> p_from_id;
+
+  -- Atomically update relational deferred_plans mirror
+  update public.deferred_plans
+  set category_id = p_to_id
+  where user_id = v_uid
+    and category_id = p_from_id;
+  get diagnostics v_rel_deferred_count = row_count;
+
+  -- Atomically save updated vault payload
+  update public.user_vaults
+  set payload = jsonb_set(
+    jsonb_set(
+      jsonb_set(
+        jsonb_set(
+          jsonb_set(v_payload, '{budgets}', v_new_budgets, true),
+          '{transactions}', v_txs, true
+        ),
+        '{loans}', v_loans, true
+      ),
+      '{subscriptions}', v_subs, true
+    ),
+    '{deferredPlans}', v_deferred, true
+  )
+  where user_id = v_uid;
+
+  return jsonb_build_object(
+    'ok', true,
+    'transactions', v_tx_count,
+    'loans', v_loan_count,
+    'subscriptions', v_sub_count,
+    'deferredPlans', greatest(v_deferred_count, v_rel_deferred_count),
+    'total', v_tx_count + v_loan_count + v_sub_count + greatest(v_deferred_count, v_rel_deferred_count)
+  );
+end;
+$$;
+
+revoke all on function public.reassign_and_delete_category(text, text) from public;
+grant execute on function public.reassign_and_delete_category(text, text) to authenticated;
+
+
 
 

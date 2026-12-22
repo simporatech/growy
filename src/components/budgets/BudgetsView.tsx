@@ -120,6 +120,7 @@ export function BudgetsView() {
     addBudgetCategory,
     updateBudgetCategory,
     deleteBudgetCategory,
+    reassignAndDeleteCategory,
     updateUserPreferences,
   } = useAuth();
   const { currency: globalCurrency, convertBetween } = useCurrency();
@@ -166,10 +167,70 @@ export function BudgetsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<BudgetCategory | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<BudgetCategory | null>(null);
+  const [reassignTargetId, setReassignTargetId] = useState('');
+  const [reassignPickerOpen, setReassignPickerOpen] = useState(false);
+  const [isReassigning, setIsReassigning] = useState(false);
+  const [reassignError, setReassignError] = useState<string | null>(null);
+  const [deleteToast, setDeleteToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!deleteToast) return;
+    const timer = window.setTimeout(() => setDeleteToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [deleteToast]);
 
   const categories = user?.data.budgets ?? [];
   const transactions = user?.data.transactions ?? [];
   const accounts = user?.data.accounts ?? [];
+  const loans = user?.data.loans ?? [];
+  const subscriptions = user?.data.subscriptions ?? [];
+  const deferredPlans = user?.data.deferredPlans ?? [];
+
+  const linkedCounts = useMemo(() => {
+    if (!deletingCategory) {
+      return { transactions: 0, loans: 0, recurring: 0, deferredPlans: 0, total: 0 };
+    }
+    const id = deletingCategory.id;
+    const name = deletingCategory.name;
+    const txCount = transactions.filter(
+      (tx) => tx.categoryId === id || (!tx.categoryId && tx.category === name)
+    ).length;
+    const loanCount = loans.filter((l) => l.categoryId === id).length;
+    const recurringCount = subscriptions.filter(
+      (s) => s.categoryId === id || s.interestCategoryId === id
+    ).length;
+    const deferredCount = deferredPlans.filter((p) => p.categoryId === id).length;
+    return {
+      transactions: txCount,
+      loans: loanCount,
+      recurring: recurringCount,
+      deferredPlans: deferredCount,
+      total: txCount + loanCount + recurringCount + deferredCount,
+    };
+  }, [deletingCategory, transactions, loans, subscriptions, deferredPlans]);
+
+  const reassignCandidateCategories = useMemo(() => {
+    if (!deletingCategory) return [];
+    return categories
+      .filter((c) => c.id !== deletingCategory.id && c.kind === deletingCategory.kind)
+      .sort((a, b) => compareAlpha(a.name, b.name));
+  }, [deletingCategory, categories]);
+
+  const selectedReassignTarget = useMemo(
+    () => reassignCandidateCategories.find((c) => c.id === reassignTargetId) ?? null,
+    [reassignCandidateCategories, reassignTargetId]
+  );
+
+  useEffect(() => {
+    if (!deletingCategory) {
+      setReassignTargetId('');
+      setReassignError(null);
+      setReassignPickerOpen(false);
+      return;
+    }
+    setReassignError(null);
+    setReassignTargetId(reassignCandidateCategories[0]?.id ?? '');
+  }, [deletingCategory, reassignCandidateCategories]);
 
   const convertToGlobal = useMemo(
     () => (amount: number, from: string) => convertBetween(amount, from, globalCurrency),
@@ -866,37 +927,154 @@ export function BudgetsView() {
                     id="delete-category-title"
                     className="font-display text-lg font-semibold text-white"
                   >
-                    {t('budgets.deleteTitle')}
+                    {linkedCounts.total > 0
+                      ? t('budgets.reassignDeleteTitle')
+                      : t('budgets.deleteTitle')}
                   </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#B8B8BE]">
-                    {t('budgets.deleteWarning')}
+                    {linkedCounts.total > 0
+                      ? t('budgets.reassignDeleteWarning').replace(
+                          '{name}',
+                          deletingCategory.name
+                        )
+                      : t('budgets.deleteWarning')}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-1">
+              {linkedCounts.total > 0 && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    {linkedCounts.transactions > 0 && (
+                      <span className="rounded-full border border-white/[0.1] bg-black/30 px-3 py-1 text-xs font-semibold text-white tabular-nums">
+                        {linkedCounts.transactions} {t('budgets.linkedTransactions')}
+                      </span>
+                    )}
+                    {linkedCounts.loans > 0 && (
+                      <span className="rounded-full border border-white/[0.1] bg-black/30 px-3 py-1 text-xs font-semibold text-white tabular-nums">
+                        {linkedCounts.loans} {t('budgets.linkedLoans')}
+                      </span>
+                    )}
+                    {linkedCounts.recurring > 0 && (
+                      <span className="rounded-full border border-white/[0.1] bg-black/30 px-3 py-1 text-xs font-semibold text-white tabular-nums">
+                        {linkedCounts.recurring} {t('budgets.linkedRecurring')}
+                      </span>
+                    )}
+                    {linkedCounts.deferredPlans > 0 && (
+                      <span className="rounded-full border border-white/[0.1] bg-black/30 px-3 py-1 text-xs font-semibold text-white tabular-nums">
+                        {linkedCounts.deferredPlans} {t('budgets.linkedDeferred')}
+                      </span>
+                    )}
+                  </div>
+
+                  {reassignCandidateCategories.length === 0 ? (
+                    <div className="rounded-xl border border-coral/35 bg-coral/10 px-3.5 py-2.5 text-xs text-coral">
+                      {t('budgets.noReassignTarget')}
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
+                        {t('budgets.reassignTargetLabel')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setReassignPickerOpen(true)}
+                        className="focus-dynamic-accent w-full h-12 flex items-center justify-between gap-2.5 rounded-xl bg-black/30 border border-white/[0.08] px-3.5 text-left transition-colors hover:border-white/[0.18]"
+                      >
+                        <span className="truncate text-sm font-medium text-white">
+                          {selectedReassignTarget?.name ?? t('budgets.reassignTargetPlaceholder')}
+                        </span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[#B8B8BE]" />
+                      </button>
+                    </div>
+                  )}
+
+                  {reassignError && (
+                    <p className="text-xs font-medium text-coral">{reassignError}</p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
                 <button
                   type="button"
+                  disabled={isReassigning}
                   onClick={() => setDeletingCategory(null)}
-                  className="min-h-[44px] rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-all"
+                  className="min-h-[44px] rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2 text-sm font-medium text-white hover:bg-white/[0.08] active:scale-[0.98] transition-colors"
                 >
                   {t('settings.cancel')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    deleteBudgetCategory(deletingCategory.id);
-                    setDeletingCategory(null);
-                  }}
-                  className="min-h-[44px] rounded-xl bg-coral px-4 py-2 text-sm font-semibold text-[#1A1A1C] hover:bg-coral/90 active:scale-[0.98] transition-all"
-                >
-                  {t('budgets.confirmDeleteBtn')}
-                </button>
+                {linkedCounts.total > 0 ? (
+                  <button
+                    type="button"
+                    disabled={isReassigning || !reassignTargetId || reassignCandidateCategories.length === 0}
+                    onClick={() => {
+                      if (!deletingCategory || !reassignTargetId) return;
+                      setIsReassigning(true);
+                      setReassignError(null);
+                      void reassignAndDeleteCategory(deletingCategory.id, reassignTargetId).then(
+                        (res) => {
+                          setIsReassigning(false);
+                          if (!res.ok) {
+                            setReassignError(res.error ?? t('auth.errorGeneric'));
+                            return;
+                          }
+                          setDeletingCategory(null);
+                          setDeleteToast(
+                            t('budgets.reassignSuccessToast').replace(
+                              '{count}',
+                              String(res.total || linkedCounts.total)
+                            )
+                          );
+                        }
+                      );
+                    }}
+                    className="min-h-[44px] rounded-xl bg-coral px-4 py-2 text-sm font-semibold text-[#1A1A1C] hover:bg-coral/90 active:scale-[0.98] transition-colors disabled:opacity-40 whitespace-nowrap"
+                  >
+                    {isReassigning ? t('admin.saving') : t('budgets.reassignDeleteBtn')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteBudgetCategory(deletingCategory.id);
+                      setDeletingCategory(null);
+                    }}
+                    className="min-h-[44px] rounded-xl bg-coral px-4 py-2 text-sm font-semibold text-[#1A1A1C] hover:bg-coral/90 active:scale-[0.98] transition-colors"
+                  >
+                    {t('budgets.confirmDeleteBtn')}
+                  </button>
+                )}
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>,
+          document.body
+        )}
+
+      <GlassSelectModal
+        isOpen={reassignPickerOpen}
+        title={t('budgets.reassignTargetLabel')}
+        value={reassignTargetId}
+        options={reassignCandidateCategories.map((cat) => ({
+          id: cat.id,
+          label: cat.name,
+        }))}
+        searchable={reassignCandidateCategories.length > 5}
+        onSelect={setReassignTargetId}
+        onClose={() => setReassignPickerOpen(false)}
+      />
+
+      {deleteToast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="status"
+            className="fixed top-4 right-4 z-[9995] max-w-sm rounded-2xl border border-[#97F2CC]/40 bg-[#242426]/95 backdrop-blur-md px-4 py-3 text-xs font-semibold text-[#97F2CC] shadow-2xl"
+          >
+            {deleteToast}
+          </div>,
           document.body
         )}
     </div>

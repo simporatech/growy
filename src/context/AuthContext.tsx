@@ -113,6 +113,10 @@ interface AuthContextValue {
     updates: Partial<Omit<BudgetCategory, 'id' | 'createdAt'>>
   ) => void;
   deleteBudgetCategory: (id: string) => void;
+  reassignAndDeleteCategory: (
+    fromId: string,
+    toId: string
+  ) => Promise<{ ok: boolean; total: number; error?: string }>;
   addTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => Transaction;
   updateTransaction: (id: string, updates: Partial<Omit<Transaction, 'id' | 'createdAt'>>) => void;
   deleteTransaction: (id: string) => void;
@@ -1221,6 +1225,135 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const reassignAndDeleteCategory = useCallback(
+    async (
+      fromId: string,
+      toId: string
+    ): Promise<{ ok: boolean; total: number; error?: string }> => {
+      if (!user) return { ok: false, total: 0, error: 'Not authenticated' };
+      const fromCat = user.data.budgets.find((c) => c.id === fromId);
+      const toCat = user.data.budgets.find((c) => c.id === toId);
+      if (!toCat || fromId === toId) {
+        return { ok: false, total: 0, error: 'Invalid target category' };
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc(
+          'reassign_and_delete_category',
+          {
+            p_from_id: fromId,
+            p_to_id: toId,
+          }
+        );
+        if (rpcErr) {
+          return { ok: false, total: 0, error: rpcErr.message };
+        }
+        const rpcTotal =
+          typeof (rpcData as { total?: unknown } | null)?.total === 'number'
+            ? (rpcData as { total: number }).total
+            : 0;
+
+        skipNextPushRef.current = true;
+        setUser((prev) => {
+          if (!prev) return prev;
+          const nextTransactions = prev.data.transactions.map((tx) => {
+            const matches =
+              tx.categoryId === fromId ||
+              (!tx.categoryId && fromCat && tx.category === fromCat.name);
+            return matches ? { ...tx, categoryId: toId, category: toCat.name } : tx;
+          });
+          const nextLoans = (prev.data.loans ?? []).map((loan) =>
+            loan.categoryId === fromId ? { ...loan, categoryId: toId } : loan
+          );
+          const nextSubscriptions = prev.data.subscriptions.map((sub) => {
+            if (sub.categoryId !== fromId && sub.interestCategoryId !== fromId) return sub;
+            return {
+              ...sub,
+              categoryId: sub.categoryId === fromId ? toId : sub.categoryId,
+              interestCategoryId:
+                sub.interestCategoryId === fromId ? toId : sub.interestCategoryId,
+            };
+          });
+          const nextDeferred = (prev.data.deferredPlans ?? []).map((plan) =>
+            plan.categoryId === fromId ? { ...plan, categoryId: toId } : plan
+          );
+          const nextBudgets = prev.data.budgets.filter((cat) => cat.id !== fromId);
+          const nextData: UserFinancialData = {
+            ...prev.data,
+            budgets: nextBudgets,
+            transactions: nextTransactions,
+            loans: nextLoans,
+            subscriptions: nextSubscriptions,
+            deferredPlans: nextDeferred,
+          };
+          const existing = readUserRecord(prev.id);
+          if (existing) {
+            writeUserRecord({ ...existing, data: nextData });
+          }
+          return { ...prev, data: nextData };
+        });
+
+        return { ok: true, total: rpcTotal };
+      }
+
+      // Local-only fallback (no Supabase configured)
+      let localTotal = 0;
+      setUser((prev) => {
+        if (!prev) return prev;
+        const nextTransactions = prev.data.transactions.map((tx) => {
+          const matches =
+            tx.categoryId === fromId ||
+            (!tx.categoryId && fromCat && tx.category === fromCat.name);
+          if (matches) {
+            localTotal += 1;
+            return { ...tx, categoryId: toId, category: toCat.name };
+          }
+          return tx;
+        });
+        const nextLoans = (prev.data.loans ?? []).map((loan) => {
+          if (loan.categoryId === fromId) {
+            localTotal += 1;
+            return { ...loan, categoryId: toId };
+          }
+          return loan;
+        });
+        const nextSubscriptions = prev.data.subscriptions.map((sub) => {
+          if (sub.categoryId !== fromId && sub.interestCategoryId !== fromId) return sub;
+          localTotal += 1;
+          return {
+            ...sub,
+            categoryId: sub.categoryId === fromId ? toId : sub.categoryId,
+            interestCategoryId:
+              sub.interestCategoryId === fromId ? toId : sub.interestCategoryId,
+          };
+        });
+        const nextDeferred = (prev.data.deferredPlans ?? []).map((plan) => {
+          if (plan.categoryId === fromId) {
+            localTotal += 1;
+            return { ...plan, categoryId: toId };
+          }
+          return plan;
+        });
+        const nextBudgets = prev.data.budgets.filter((cat) => cat.id !== fromId);
+        const nextData: UserFinancialData = {
+          ...prev.data,
+          budgets: nextBudgets,
+          transactions: nextTransactions,
+          loans: nextLoans,
+          subscriptions: nextSubscriptions,
+          deferredPlans: nextDeferred,
+        };
+        const existing = readUserRecord(prev.id);
+        if (existing) {
+          writeUserRecord({ ...existing, data: nextData });
+        }
+        return { ...prev, data: nextData };
+      });
+      return { ok: true, total: localTotal };
+    },
+    [user]
+  );
+
   const addTransaction = useCallback((input: Omit<Transaction, 'id' | 'createdAt'>): Transaction => {
     const newTx: Transaction = {
       ...input,
@@ -2030,6 +2163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         addBudgetCategory,
         updateBudgetCategory,
         deleteBudgetCategory,
+        reassignAndDeleteCategory,
         addTransaction,
         updateTransaction,
         deleteTransaction,
