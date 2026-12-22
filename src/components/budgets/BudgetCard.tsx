@@ -34,7 +34,7 @@ export function BudgetCard({
   const isIncomeDone =
     category.kind === 'income' && (metrics.status === 'achieved' || metrics.status === 'surpassed');
 
-  const barColor = isExpenseExceeded ? '#FF6B6B' : category.color;
+  const barColor = isExpenseExceeded ? '#F2998D' : category.color;
   const clampedWidth = Math.min(100, Math.max(0, metrics.progressPct));
 
   const statusBadgeClass = isExpenseExceeded

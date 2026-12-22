@@ -2,6 +2,13 @@
 
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
+## 2026-12-22
+- **Standardized 20-Color Soft-Pastel Fintech Palette (`10 × 2`), Custom Hex Removal & Softened Expense/Loan Red (`src/config/colors.ts`, `ColorSwatchPicker.tsx`, `tailwind.config.js`, `SettingsView.tsx`, `AccountModal.tsx`, `CategoryModal.tsx`, `SubscriptionModal.tsx`, `LoanCard.tsx`, `LoansView.tsx`, `BudgetCard.tsx`, `CashFlowChart.tsx`, `BudgetsPulseCard.tsx`, `AdminPanelView.tsx`):**
+  - Replaced `PRESET_COLORS` with the exact 20 curated soft-pastel fintech colors (`GROWY_COLOR_PALETTE`, `10 × 2` grid anchored by SIMPORA Mint `#97F2CC`).
+  - Created reusable `<ColorSwatchPicker />` (`grid-cols-5 sm:grid-cols-10 gap-2.5`, crisp `ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a]`, dark `#111111` checkmark, zero flickering glow) and applied it across all 4 color pickers (`Settings`, `Accounts`, `Categories/Budgets & Goals`, `Recurring`).
+  - Removed `GlassColorPicker.tsx` and every `Custom Color` hex / `<input type="color">` input across the entire codebase while preserving legacy saved colors on existing DB records.
+  - Softened the semantic red/expense/loan tone from `#ef4444` / `#FF6B6B` to **`#F2998D` (Coral Pastel)** across `tailwind.config.js` (`coral`), `LOAN_SEMANTIC_COLORS.payable`, `LoanCard`, `LoansView`, `BudgetCard`, `CashFlowChart`, `BudgetsPulseCard`, and `AdminPanelView`.
+
 ## 2026-12-21
 - **Unique Usernames (`username`) as Primary Login Identifier (`schema.sql`, `resolve-username-login`, `admin-api`, `username.ts`, `AuthContext.tsx`, `AuthScreen.tsx`, `SubscriptionContext.tsx`, `SettingsView.tsx`, `AdminPanelView.tsx`, `en.ts`, `es.ts`):**
   - Added unique case-insensitive `username` column on `public.user_subscriptions` (applied to `qixxtepmlubcchknzgbr`, backfilling all 3 existing users to `LOWER(TRIM(email))`), plus `check_username_available(text)` and `update_own_username(text)` RPCs.

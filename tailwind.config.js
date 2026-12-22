@@ -9,7 +9,7 @@ export default {
         surface: '#333333',
         mint: 'rgb(var(--accent-rgb) / <alpha-value>)',
         accent: 'rgb(var(--accent-rgb) / <alpha-value>)',
-        coral: '#FF6B6B',
+        coral: '#F2998D',
       },
       fontFamily: {
         display: ['Poppins', 'sans-serif'],

@@ -108,7 +108,7 @@ export function BudgetsPulseCard({
               const isExceeded = isExpense && metrics.progressPct > 100;
               const isNear = isExpense && metrics.progressPct >= 80 && metrics.progressPct <= 100;
               const barColor = isExceeded
-                ? '#FF6B6B'
+                ? '#F2998D'
                 : isNear
                   ? '#fbbf24'
                   : isExpense

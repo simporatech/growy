@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, Check, ChevronDown, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
-import { getSwatchCheckColor } from '../../config/colors';
-import { THEME_PRESETS, useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/ThemeContext';
 import {
   CATEGORY_ICONS,
   getCategoryIconById,
@@ -16,7 +15,7 @@ import { sortOptionsAlpha } from '../../utils/sortUtils';
 import { getTodayLocalDateString } from '../../utils/transactionMetrics';
 import { GlassDatePicker } from '../common/GlassDatePicker';
 import { GlassSelectModal } from '../common/GlassSelectModal';
-import { GlassColorPicker } from '../settings/GlassColorPicker';
+import { ColorSwatchPicker } from '../common/ColorSwatchPicker';
 import { CategoryIconBadge } from './CategoryIconBadge';
 
 interface CategoryModalProps {
@@ -342,36 +341,11 @@ export function CategoryModal({
                 <span className="block text-[13px] font-medium text-[#B8B8BE] mb-2">
                   {t('categoryModal.colorLabel')}
                 </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  {THEME_PRESETS.map((preset) => {
-                    const isSelected = color.toLowerCase() === preset.hex.toLowerCase();
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setColor(preset.hex)}
-                        aria-label={preset.name}
-                        className="relative flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
-                        style={{ backgroundColor: preset.hex }}
-                      >
-                        {isSelected && (
-                          <span className="absolute -inset-1 rounded-full border-2 border-white" />
-                        )}
-                        {isSelected && (
-                          <Check
-                            className="relative z-10 h-4 w-4 stroke-[2.5]"
-                            style={{ color: getSwatchCheckColor(preset.hex) }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                  <GlassColorPicker
-                    value={color}
-                    onChange={setColor}
-                    label={t('settings.customHex')}
-                  />
-                </div>
+                <ColorSwatchPicker
+                  value={color}
+                  onChange={setColor}
+                  ariaLabel={t('categoryModal.colorLabel')}
+                />
               </div>
 
               {/* Category Icon Selector */}

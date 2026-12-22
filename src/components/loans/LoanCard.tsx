@@ -83,7 +83,7 @@ export function LoanCard({
 
   const directionBadgeClass =
     loan.direction === 'payable'
-      ? 'border-[#ef4444]/30 bg-[#ef4444]/10 text-[#ef4444]'
+      ? 'border-[#F2998D]/35 bg-[#F2998D]/12 text-[#F2998D]'
       : 'border-[#97f2cc]/30 bg-[#97f2cc]/10 text-[#97f2cc]';
 
   const displayIconId = category?.iconId ?? loan.iconId;
@@ -99,7 +99,7 @@ export function LoanCard({
       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
       className={`glass-card relative overflow-hidden p-6 flex flex-col justify-between gap-5 transition-colors duration-150 ${
         loan.direction === 'payable'
-          ? 'border-[#ef4444]/25'
+          ? 'border-[#F2998D]/25'
           : 'border-[#97f2cc]/25'
       } ${
         isHighlighted ? 'ring-2 ring-[var(--accent-color)] ring-offset-2 ring-offset-[#1A1A1C]' : ''

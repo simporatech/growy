@@ -23,7 +23,6 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { getSwatchCheckColor } from '../../config/colors';
 import { isValidStandardUsername, normalizeUsername } from '../../utils/username';
 import { useAuth } from '../../context/AuthContext';
 import { getPlanLimits } from '../../config/plans';
@@ -37,7 +36,7 @@ import { navigateToPath } from '../../utils/legalRoute';
 import { formatRelativeActive } from '../auth/DeviceLimitModal';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { sortOptionsAlpha } from '../../utils/sortUtils';
-import { GlassColorPicker } from './GlassColorPicker';
+import { ColorSwatchPicker } from '../common/ColorSwatchPicker';
 
 const CONTAINER_VARIANTS = {
   hidden: { opacity: 0 },
@@ -73,7 +72,7 @@ export function SettingsView() {
     revokeDevice,
     revokeOtherDevices,
   } = useAuth();
-  const { accentColor, setAccentColor, presets } = useTheme();
+  const { accentColor, setAccentColor } = useTheme();
   const { currency, setCurrency, getRateFor, lastUpdated, isRefreshing, rateError, refreshRates } =
     useCurrency();
   const { locale, setLocale, t } = useLanguage();
@@ -373,41 +372,12 @@ export function SettingsView() {
             </div>
           </div>
 
-          {/* Preset Swatches & Glass Color Picker */}
-          <div className="flex flex-wrap items-center gap-3">
-            {presets.map((preset) => {
-              const isSelected = accentColor.toLowerCase() === preset.hex.toLowerCase();
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setAccentColor(preset.hex)}
-                  title={preset.name}
-                  aria-label={preset.name}
-                  aria-pressed={isSelected}
-                  className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-shadow duration-150 ${
-                    isSelected
-                      ? 'ring-2 ring-white ring-offset-2 ring-offset-[#2A2A2D]'
-                      : 'hover:ring-2 hover:ring-white/40'
-                  }`}
-                  style={{ backgroundColor: preset.hex }}
-                >
-                  {isSelected && (
-                    <Check
-                      className="relative z-10 h-4 w-4 stroke-[2.5]"
-                      style={{ color: getSwatchCheckColor(preset.hex) }}
-                    />
-                  )}
-                </button>
-              );
-            })}
-
-            <GlassColorPicker
-              value={accentColor}
-              onChange={setAccentColor}
-              label={t('settings.customHex')}
-            />
-          </div>
+          {/* Standardized 10 × 2 Pastel Color Swatches */}
+          <ColorSwatchPicker
+            value={accentColor}
+            onChange={setAccentColor}
+            ariaLabel={t('settings.themeTitle')}
+          />
         </motion.section>
 
         {/* Language (i18n) Card */}

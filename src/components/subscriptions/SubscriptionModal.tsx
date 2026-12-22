@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeftRight,
-  Check,
   ChevronDown,
   HandCoins,
   Lock,
@@ -12,9 +11,8 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { PRESET_COLORS, getSwatchCheckColor } from '../../config/colors';
 import { useAuth } from '../../context/AuthContext';
-import { GlassColorPicker } from '../settings/GlassColorPicker';
+import { ColorSwatchPicker } from '../common/ColorSwatchPicker';
 import {
   CATEGORY_ICONS,
   CategoryIconGroup,
@@ -1035,43 +1033,16 @@ export function SubscriptionModal({
                   </div>
                 </div>
 
-                {/* Color Swatches + Custom Hex */}
+                {/* Color Swatches */}
                 <div>
-                  <span className="block text-[13px] font-medium text-[#B8B8BE] mb-1.5">
+                  <span className="block text-[13px] font-medium text-[#B8B8BE] mb-2">
                     {t('subModal.colorLabel')}
                   </span>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {PRESET_COLORS.map((preset) => {
-                      const active = color.toLowerCase() === preset.hex.toLowerCase();
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => setColor(preset.hex)}
-                          title={preset.name}
-                          aria-label={preset.name}
-                          aria-pressed={active}
-                          className="relative flex h-9 w-9 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
-                          style={{ backgroundColor: preset.hex }}
-                        >
-                          {active && (
-                            <span className="absolute -inset-1 rounded-full border-2 border-white" />
-                          )}
-                          {active && (
-                            <Check
-                              className="relative z-10 h-4 w-4 stroke-[2.5]"
-                              style={{ color: getSwatchCheckColor(preset.hex) }}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                    <GlassColorPicker
-                      value={color}
-                      onChange={setColor}
-                      label={t('settings.customHex')}
-                    />
-                  </div>
+                  <ColorSwatchPicker
+                    value={color}
+                    onChange={setColor}
+                    ariaLabel={t('subModal.colorLabel')}
+                  />
                 </div>
 
                 {/* Active Toggle */}

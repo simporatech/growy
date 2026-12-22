@@ -145,8 +145,8 @@ export function CashFlowChart({
                 <stop offset="100%" stopColor="var(--accent-color)" stopOpacity="0.02" />
               </linearGradient>
               <linearGradient id={gradientExpenseId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#FF6B6B" stopOpacity="0.28" />
-                <stop offset="100%" stopColor="#FF6B6B" stopOpacity="0.02" />
+                <stop offset="0%" stopColor="#F2998D" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#F2998D" stopOpacity="0.02" />
               </linearGradient>
             </defs>
 
@@ -180,7 +180,7 @@ export function CashFlowChart({
             <path
               d={expenseLine}
               fill="none"
-              stroke="#FF6B6B"
+              stroke="#F2998D"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -210,7 +210,7 @@ export function CashFlowChart({
                   cx={hovered.x}
                   cy={hovered.yExp}
                   r="4.5"
-                  fill="#FF6B6B"
+                  fill="#F2998D"
                   stroke="#1A1A1C"
                   strokeWidth="2"
                 />

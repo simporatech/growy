@@ -502,12 +502,12 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
             </span>
           </div>
 
-          <div className="rounded-2xl border border-[#ef4444]/30 bg-[#ef4444]/10 px-4 py-3 flex items-center justify-between gap-2">
+          <div className="rounded-2xl border border-[#F2998D]/30 bg-[#F2998D]/10 px-4 py-3 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#E4E4E7]">
-              <ArrowUpRight className="h-4 w-4 text-[#ef4444] shrink-0" />
+              <ArrowUpRight className="h-4 w-4 text-[#F2998D] shrink-0" />
               <span className="truncate">{t('loans.totalPayable')}</span>
             </span>
-            <span className="font-display text-base font-semibold text-[#ef4444] tabular-nums shrink-0">
+            <span className="font-display text-base font-semibold text-[#F2998D] tabular-nums shrink-0">
               {formatCurrencyAmount(summary.totalPayable, globalCurrency)}
             </span>
           </div>

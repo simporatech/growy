@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   Banknote,
-  Check,
   ChevronDown,
   CreditCard,
   Landmark,
@@ -13,8 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES, useCurrency } from '../../context/CurrencyContext';
-import { getSwatchCheckColor } from '../../config/colors';
-import { THEME_PRESETS, useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/ThemeContext';
 import {
   ACCOUNT_ICONS,
   getAccountIconById,
@@ -24,7 +22,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { Account, AccountType } from '../../types/finance';
 import { GlassSelectModal } from '../common/GlassSelectModal';
 import { sortOptionsAlpha } from '../../utils/sortUtils';
-import { GlassColorPicker } from '../settings/GlassColorPicker';
+import { ColorSwatchPicker } from '../common/ColorSwatchPicker';
 import { AccountIconBadge } from './AccountIconBadge';
 
 interface AccountModalProps {
@@ -347,36 +345,11 @@ export function AccountModal({ isOpen, editingAccount, onClose, onSave }: Accoun
                 <span className="block text-[13px] font-medium text-[#B8B8BE] mb-2">
                   {t('accountModal.colorLabel')}
                 </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  {THEME_PRESETS.map((preset) => {
-                    const isSelected = color.toLowerCase() === preset.hex.toLowerCase();
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setColor(preset.hex)}
-                        aria-label={preset.name}
-                        className="relative flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
-                        style={{ backgroundColor: preset.hex }}
-                      >
-                        {isSelected && (
-                          <span className="absolute -inset-1 rounded-full border-2 border-white" />
-                        )}
-                        {isSelected && (
-                          <Check
-                            className="relative z-10 h-4 w-4 stroke-[2.5]"
-                            style={{ color: getSwatchCheckColor(preset.hex) }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                  <GlassColorPicker
-                    value={color}
-                    onChange={setColor}
-                    label={t('settings.customHex')}
-                  />
-                </div>
+                <ColorSwatchPicker
+                  value={color}
+                  onChange={setColor}
+                  ariaLabel={t('accountModal.colorLabel')}
+                />
               </div>
 
               {/* Brand / Icon Selector */}

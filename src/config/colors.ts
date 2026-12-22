@@ -5,41 +5,47 @@ export interface PresetColor {
 }
 
 /**
- * Single source of truth for all color pickers and preset swatches across Growy.
- * 20 distinct, high-contrast colors tuned for dark #333333 glassmorphic surfaces.
+ * Single source of truth for ALL color pickers across Growy.
+ * 20 curated soft-pastel fintech colors (10 × 2 grid) anchored by SIMPORA Mint (#97F2CC).
  */
-export const PRESET_COLORS: PresetColor[] = [
-  { id: 'mint', name: 'Growy Mint', hex: '#97f2cc' },
-  { id: 'emerald', name: 'Emerald', hex: '#34d399' },
-  { id: 'teal', name: 'Teal', hex: '#2dd4bf' },
-  { id: 'cyan', name: 'Ocean Cyan', hex: '#22d3ee' },
-  { id: 'sky', name: 'Sky Blue', hex: '#38bdf8' },
-  { id: 'blue', name: 'Cobalt Blue', hex: '#60a5fa' },
-  { id: 'indigo', name: 'Indigo', hex: '#818cf8' },
-  { id: 'violet', name: 'Royal Violet', hex: '#a78bfa' },
-  { id: 'purple', name: 'Orchid Purple', hex: '#c084fc' },
-  { id: 'fuchsia', name: 'Fuchsia', hex: '#e879f9' },
-  { id: 'pink', name: 'Rose Pink', hex: '#f472b6' },
-  { id: 'rose', name: 'Coral Rose', hex: '#fb7185' },
-  { id: 'red', name: 'Crimson Red', hex: '#ef4444' },
-  { id: 'coral', name: 'Warm Coral', hex: '#f87171' },
-  { id: 'orange', name: 'Tangerine', hex: '#fb923c' },
-  { id: 'amber', name: 'Sunset Amber', hex: '#fbbf24' },
-  { id: 'yellow', name: 'Solar Yellow', hex: '#facc15' },
-  { id: 'lime', name: 'Electric Lime', hex: '#a3e635' },
-  { id: 'slate', name: 'Cool Slate', hex: '#94a3b8' },
-  { id: 'silver', name: 'Platinum Silver', hex: '#cbd5e1' },
+export const GROWY_COLOR_PALETTE: PresetColor[] = [
+  // Row 1 — Cool & Fresh
+  { id: 'mint', name: 'Mint', hex: '#97F2CC' },
+  { id: 'seafoam', name: 'Seafoam', hex: '#8EE5C8' },
+  { id: 'soft-teal', name: 'Soft Teal', hex: '#7FD9C6' },
+  { id: 'ice-cyan', name: 'Ice Cyan', hex: '#80D4E8' },
+  { id: 'soft-sky', name: 'Soft Sky', hex: '#85C1F2' },
+  { id: 'periwinkle', name: 'Periwinkle', hex: '#8FA8F8' },
+  { id: 'soft-indigo', name: 'Soft Indigo', hex: '#A99BF5' },
+  { id: 'lavender', name: 'Lavender', hex: '#C49BF2' },
+  { id: 'soft-orchid', name: 'Soft Orchid', hex: '#E09CE8' },
+  { id: 'blush-pink', name: 'Blush Pink', hex: '#F29DC8' },
+  // Row 2 — Warm & Neutral
+  { id: 'soft-rose', name: 'Soft Rose', hex: '#F49DA4' },
+  { id: 'coral-pastel', name: 'Coral Pastel', hex: '#F2998D' },
+  { id: 'soft-peach', name: 'Soft Peach', hex: '#F5AD84' },
+  { id: 'warm-amber', name: 'Warm Amber', hex: '#F6C177' },
+  { id: 'soft-gold', name: 'Soft Gold', hex: '#F5DA7F' },
+  { id: 'soft-pistachio', name: 'Soft Pistachio', hex: '#D8E88A' },
+  { id: 'soft-sage', name: 'Soft Sage', hex: '#B2E89B' },
+  { id: 'cool-slate', name: 'Cool Slate', hex: '#A3B8C8' },
+  { id: 'mist-gray', name: 'Mist Gray', hex: '#B8C2CC' },
+  { id: 'soft-silver', name: 'Soft Silver', hex: '#D1D5DB' },
 ];
+
+export const PRESET_COLORS = GROWY_COLOR_PALETTE;
 
 /**
  * Automatic semantic coloring for Loans (manual color picker removed from Loan forms).
- * - payable (owed by me / debt against / en contra): Semantic Red
- * - receivable (owed to me / incoming / a favor): Growy Mint Green
+ * - payable (owed by me / debt against / en contra): Coral Pastel (#F2998D)
+ * - receivable (owed to me / incoming / a favor): SIMPORA Mint (#97F2CC)
  */
 export const LOAN_SEMANTIC_COLORS = {
-  payable: '#ef4444',
-  receivable: '#97f2cc',
+  payable: '#F2998D',
+  receivable: '#97F2CC',
 } as const;
+
+export const EXPENSE_SEMANTIC_COLOR = '#F2998D';
 
 export function getLoanSemanticColor(direction: 'payable' | 'receivable'): string {
   return direction === 'payable'
@@ -49,11 +55,10 @@ export function getLoanSemanticColor(direction: 'payable' | 'receivable'): strin
 
 export function getSwatchCheckColor(hex: string): string {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return '#1A1A1C';
+  if (clean.length !== 6) return '#111111';
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.45 ? '#1A1A1C' : '#FFFFFF';
+  return luminance > 0.35 ? '#111111' : '#FFFFFF';
 }
-

@@ -722,7 +722,7 @@ export function AdminPanelView() {
                 style={{
                   width: `${Math.max(2, dbUsagePct)}%`,
                   backgroundColor:
-                    dbUsagePct >= 90 ? '#FF6B6B' : dbUsagePct >= 75 ? '#FBBF24' : '#97f2cc',
+                    dbUsagePct >= 90 ? '#F2998D' : dbUsagePct >= 75 ? '#FBBF24' : '#97f2cc',
                 }}
               />
             </div>
