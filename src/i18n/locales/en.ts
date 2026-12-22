@@ -550,6 +550,7 @@ export const en = {
   'loans.daysLeft': '{days}d left',
   'loans.overdueDays': 'Overdue {days}d',
   'loans.recordPayment': 'Record Payment',
+  'loans.payShort': 'Pay',
   'loans.edit': 'Edit loan',
   'loans.delete': 'Delete loan',
   'loans.deleteTitle': 'Delete this loan?',

@@ -3,6 +3,9 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-22
+- **Debt & Payoff Tracker Redesign for Loans (`LoanCard.tsx`, `LoansView.tsx`, `en.ts`, `es.ts`):**
+  - Replaced oversized 2-column loan cards with two clear semantic sections: **`Money I Owe`** (`#F2998D` Coral Pastel) and **`Money Owed to Me`** (`#97F2CC` Mint Green), each displaying a compact header with item count and total remaining balance.
+  - Designed distinct **Payoff Tracker strips**: left Due Date / Urgency chip (`FEB 1` / `41d` / overdue highlight), inherited category icon + title + counterparty/category tags, center gradient amortization meter (`X% paid` vs. principal), and right remaining balance + always-visible **`+ Pay` / `+ Abonar`** button + discreet Edit/Delete actions, with zero flickering hover glow and clean mobile stacking.
 - **Compact Grouped List Redesign for Expense Budgets & Income Goals (`BudgetCard.tsx`, `BudgetsView.tsx`):**
   - Replaced oversized stacked budget/goal cards with a sleek, high-density `.glass-card overflow-hidden divide-y divide-white/[0.06]` grouped list container.
   - Each row eliminates redundant numbers: Left shows icon badge + name + compact period & status pills; Center shows a slim gradient progress bar tinted with the category's pastel color (shifting to `#F6C177` near limit / `#F2998D` exceeded); Right shows a single readout (`HNL 0.00 / 500.00` + subtle remaining/over-by subtitle + bold `%`) and discreet Edit/Delete buttons that brighten on hover.

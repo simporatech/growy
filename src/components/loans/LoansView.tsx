@@ -667,44 +667,105 @@ export function LoansView({ highlightedLoanId }: { highlightedLoanId?: string | 
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
-          <AnimatePresence mode="popLayout">
-            {filteredAndSorted.map((loan) => {
-              const cat = loan.categoryId
-                ? (user?.data.budgets ?? []).find(
-                    (c) =>
-                      c.id === loan.categoryId ||
-                      c.name.toLowerCase() === loan.categoryId?.toLowerCase()
-                  )
-                : undefined;
+        <div className="space-y-6">
+          {(
+            [
+              {
+                key: 'payable' as const,
+                items: filteredAndSorted.filter((l) => l.direction === 'payable'),
+                title: t('loans.direction.payable'),
+                accent: '#F2998D',
+                Icon: ArrowUpRight,
+              },
+              {
+                key: 'receivable' as const,
+                items: filteredAndSorted.filter((l) => l.direction === 'receivable'),
+                title: t('loans.direction.receivable'),
+                accent: '#97F2CC',
+                Icon: ArrowDownLeft,
+              },
+            ]
+          )
+            .filter((section) => section.items.length > 0)
+            .map((section) => {
+              const sectionRemaining = section.items.reduce(
+                (acc, item) => acc + convertToGlobal(getLoanRemaining(item), item.currency),
+                0
+              );
+              const SectionIcon = section.Icon;
               return (
-              <LoanCard
-                key={loan.id}
-                loan={loan}
-                category={cat}
-                globalCurrency={globalCurrency}
-                timezone={timezone}
-                isHighlighted={highlightedLoanId === loan.id}
-                convertToGlobal={convertToGlobal}
-                isOverQuotaLocked={isItemLocked('loans', loan.id)}
-                onLockedAction={() =>
-                  openUpgradeModal(
-                    t('billing.overQuota.loans')
-                      .replace('{used}', String(usage.loans))
-                      .replace('{max}', String(limits.maxLoans))
-                      .replace('{plan}', t(`billing.plan.${tier}` as const))
-                  )
-                }
-                onRecordPayment={(item) => setPayingLoan(item)}
-                onEdit={(item) => {
-                  setEditingLoan(item);
-                  setModalOpen(true);
-                }}
-                onDelete={(item) => setDeletingLoan(item)}
-              />
+                <section key={section.key} className="space-y-3">
+                  {/* Compact Section Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-xl border"
+                        style={{
+                          borderColor: `${section.accent}45`,
+                          backgroundColor: `${section.accent}18`,
+                          color: section.accent,
+                        }}
+                      >
+                        <SectionIcon className="h-4 w-4" />
+                      </span>
+                      <h2 className="font-display text-base font-semibold text-white">
+                        {section.title}
+                      </h2>
+                      <span className="rounded-full border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 text-[11px] font-semibold text-[#B8B8BE] tabular-nums">
+                        {section.items.length}
+                      </span>
+                    </div>
+                    <span
+                      className="font-display text-sm sm:text-base font-bold tabular-nums whitespace-nowrap"
+                      style={{ color: section.accent }}
+                    >
+                      {formatCurrencyAmount(sectionRemaining, globalCurrency)}
+                    </span>
+                  </div>
+
+                  {/* Payoff Tracker Strips */}
+                  <div className="space-y-2.5">
+                    <AnimatePresence mode="popLayout">
+                      {section.items.map((loan) => {
+                        const cat = loan.categoryId
+                          ? (user?.data.budgets ?? []).find(
+                              (c) =>
+                                c.id === loan.categoryId ||
+                                c.name.toLowerCase() === loan.categoryId?.toLowerCase()
+                            )
+                          : undefined;
+                        return (
+                          <LoanCard
+                            key={loan.id}
+                            loan={loan}
+                            category={cat}
+                            globalCurrency={globalCurrency}
+                            timezone={timezone}
+                            isHighlighted={highlightedLoanId === loan.id}
+                            convertToGlobal={convertToGlobal}
+                            isOverQuotaLocked={isItemLocked('loans', loan.id)}
+                            onLockedAction={() =>
+                              openUpgradeModal(
+                                t('billing.overQuota.loans')
+                                  .replace('{used}', String(usage.loans))
+                                  .replace('{max}', String(limits.maxLoans))
+                                  .replace('{plan}', t(`billing.plan.${tier}` as const))
+                              )
+                            }
+                            onRecordPayment={(item) => setPayingLoan(item)}
+                            onEdit={(item) => {
+                              setEditingLoan(item);
+                              setModalOpen(true);
+                            }}
+                            onDelete={(item) => setDeletingLoan(item)}
+                          />
+                        );
+                      })}
+                    </AnimatePresence>
+                  </div>
+                </section>
               );
             })}
-          </AnimatePresence>
         </div>
       )}
 

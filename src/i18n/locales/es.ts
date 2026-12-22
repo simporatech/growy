@@ -552,6 +552,7 @@ export const es: Record<TranslationKey, string> = {
   'loans.daysLeft': '{days}d restantes',
   'loans.overdueDays': 'Vencido {days}d',
   'loans.recordPayment': 'Abonar',
+  'loans.payShort': 'Abonar',
   'loans.edit': 'Editar préstamo',
   'loans.delete': 'Eliminar préstamo',
   'loans.deleteTitle': '¿Eliminar este préstamo?',
