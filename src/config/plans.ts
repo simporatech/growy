@@ -128,15 +128,24 @@ export function getLimitForResource(tier: PlanTier, resource: PlanResource): num
   }
 }
 
+function cleanEnvValue(value: string | undefined): string {
+  if (!value) return '';
+  return value.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+
 export function getPaddlePriceId(tier: 'plus' | 'pro', cycle: BillingCycle): string {
   if (tier === 'plus') {
-    return cycle === 'yearly'
-      ? (import.meta.env.VITE_PADDLE_PRICE_PLUS_YEARLY ?? '')
-      : (import.meta.env.VITE_PADDLE_PRICE_PLUS_MONTHLY ?? '');
+    return cleanEnvValue(
+      cycle === 'yearly'
+        ? import.meta.env.VITE_PADDLE_PRICE_PLUS_YEARLY
+        : import.meta.env.VITE_PADDLE_PRICE_PLUS_MONTHLY
+    );
   }
-  return cycle === 'yearly'
-    ? (import.meta.env.VITE_PADDLE_PRICE_PRO_YEARLY ?? '')
-    : (import.meta.env.VITE_PADDLE_PRICE_PRO_MONTHLY ?? '');
+  return cleanEnvValue(
+    cycle === 'yearly'
+      ? import.meta.env.VITE_PADDLE_PRICE_PRO_YEARLY
+      : import.meta.env.VITE_PADDLE_PRICE_PRO_MONTHLY
+  );
 }
 
 function getLockedIdsForList<T extends { id: string; createdAt?: string }>(

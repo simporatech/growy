@@ -58,6 +58,12 @@ export function UpgradeModal() {
     setCheckoutError(null);
     const priceId = getPaddlePriceId(targetTier, cycle);
     if (!isPaddleConfigured() || !priceId) {
+      console.error('[Paddle] Checkout unavailable:', {
+        configured: isPaddleConfigured(),
+        tier: targetTier,
+        cycle,
+        hasPriceId: Boolean(priceId),
+      });
       setCheckoutError(t('billing.checkoutUnavailable'));
       return;
     }
@@ -72,7 +78,8 @@ export function UpgradeModal() {
       if (!opened) {
         setCheckoutError(t('billing.checkoutUnavailable'));
       }
-    } catch {
+    } catch (error) {
+      console.error('[Paddle] Failed to open checkout:', error);
       setCheckoutError(t('billing.checkoutUnavailable'));
     } finally {
       setLoadingTier(null);

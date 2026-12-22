@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-22
+- **Paddle Live Environment Auto-Detection & Diagnostic Logging (`src/utils/paddle.ts`, `src/config/plans.ts`, `src/components/common/UpgradeModal.tsx`):**
+  - Derived Paddle's `environment` directly from the client token prefix (`live_` → `'production'`, `test_` → `'sandbox'`) before falling back to `VITE_PADDLE_ENV` (accepting `'production'` or `'live'`), preventing accidental `'sandbox'` initialization with a `live_` token.
+  - Added `cleanEnvValue()` trimming and quote-stripping on `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENV`, and all `VITE_PADDLE_PRICE_*` env vars.
+  - Added structured console logging for initialization (token prefix + resolved environment, never the full token), all `eventCallback` events (`checkout.error` / `checkout.failed` via `console.error`), and caught checkout errors in `UpgradeModal.tsx`.
 - **Decluttered Collapsed Desktop Sidebar (`AppShell.tsx`):**
   - Hidden the Subscription/Plan crown button, Cloud Sync indicator, and Sign Out button when the desktop sidebar is collapsed (`collapsed === true`), keeping core nav items, user avatar, Settings gear button (now with `transition-colors duration-150`), and expand/collapse toggle cleanly spaced (`gap-2.5`). All three hidden controls remain visible and fully functional when expanded.
 - **Expanded 108-Icon Library & Accent-Insensitive Bilingual Search (`categoryIcons.ts`, `CategoryIconBadge.tsx`, `GlassSelectModal.tsx`, `CategoryModal.tsx`, `SubscriptionModal.tsx`, `en.ts`, `es.ts`):**
