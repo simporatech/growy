@@ -33,6 +33,14 @@ interface GlassSelectModalProps {
   groups?: GlassSelectGroup[];
 }
 
+function normalizeSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 export function GlassSelectModal({
   isOpen,
   title,
@@ -71,14 +79,14 @@ export function GlassSelectModal({
   }, [isOpen, onClose]);
 
   const filteredOptions = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearch(query);
     return options.filter((opt) => {
       if (groups && activeGroup !== 'all' && opt.groupId !== activeGroup) return false;
       if (!q) return true;
-      if (opt.label.toLowerCase().includes(q)) return true;
-      if (opt.subtitle?.toLowerCase().includes(q)) return true;
-      if (opt.badge?.toLowerCase().includes(q)) return true;
-      if (opt.keywords?.some((kw) => kw.toLowerCase().includes(q))) return true;
+      if (normalizeSearch(opt.label).includes(q)) return true;
+      if (opt.subtitle && normalizeSearch(opt.subtitle).includes(q)) return true;
+      if (opt.badge && normalizeSearch(opt.badge).includes(q)) return true;
+      if (opt.keywords?.some((kw) => normalizeSearch(kw).includes(q))) return true;
       return false;
     });
   }, [options, groups, activeGroup, query]);
@@ -151,7 +159,7 @@ export function GlassSelectModal({
               )}
 
               {groups && groups.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {groups.map((grp) => {
                     const active = activeGroup === grp.id;
                     return (
@@ -159,7 +167,7 @@ export function GlassSelectModal({
                         key={grp.id}
                         type="button"
                         onClick={() => setActiveGroup(grp.id)}
-                        className={`rounded-xl px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                        className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-[12px] font-medium transition-colors duration-150 ${
                           active
                             ? 'bg-dynamic-accent-soft border-dynamic-accent border text-white'
                             : 'border border-white/[0.06] bg-white/[0.04] text-[#B8B8BE] hover:text-white'
@@ -178,7 +186,7 @@ export function GlassSelectModal({
               {filteredOptions.length === 0 ? (
                 <p className="py-10 text-center text-sm text-[#B8B8BE]">{emptyText}</p>
               ) : layout === 'grid' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
                   {filteredOptions.map((opt) => {
                     const active = opt.id === value;
                     return (
@@ -191,15 +199,21 @@ export function GlassSelectModal({
                           onSelect(opt.id);
                           onClose();
                         }}
-                        className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all active:scale-[0.98] ${
+                        className={`relative flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center transition-colors duration-150 ${
                           active
                             ? 'bg-dynamic-accent-soft border-dynamic-accent text-white'
-                            : 'border-white/[0.06] bg-black/25 text-[#B8B8BE] hover:bg-white/[0.06] hover:text-white'
+                            : 'border-white/[0.06] bg-black/25 text-[#B8B8BE] hover:bg-white/[0.06] hover:border-white/[0.14] hover:text-white'
                         }`}
                       >
                         {opt.icon && <span className="shrink-0">{opt.icon}</span>}
-                        <span className="truncate text-[13px] font-medium flex-1">{opt.label}</span>
-                        {active && <Check className="text-dynamic-accent h-3.5 w-3.5 shrink-0" />}
+                        <span className="line-clamp-1 w-full text-[11px] font-medium leading-tight">
+                          {opt.label}
+                        </span>
+                        {active && (
+                          <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-dynamic-accent text-[#111111]">
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}

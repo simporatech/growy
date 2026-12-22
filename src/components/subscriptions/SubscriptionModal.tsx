@@ -15,7 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ColorSwatchPicker } from '../common/ColorSwatchPicker';
 import {
   CATEGORY_ICONS,
-  CategoryIconGroup,
+  CATEGORY_ICON_GROUPS,
   getCategoryIconLabel,
 } from '../../data/categoryIcons';
 import { useLanguage } from '../../i18n/LanguageContext';
@@ -47,7 +47,6 @@ interface SubscriptionModalProps {
 }
 
 const FREQUENCIES: BillingFrequency[] = ['weekly', 'biweekly', 'monthly', 'quarterly', 'annual'];
-const ICON_GROUPS: CategoryIconGroup[] = ['essentials', 'lifestyle', 'income', 'financial'];
 
 interface AccountDropdownProps {
   label: string;
@@ -362,7 +361,7 @@ export function SubscriptionModal({
   const iconGroups = useMemo(
     () => [
       { id: 'all', label: t('categoryModal.group.all') },
-      ...ICON_GROUPS.map((grp) => ({
+      ...CATEGORY_ICON_GROUPS.map((grp) => ({
         id: grp,
         label: t(`categoryModal.group.${grp}` as const),
       })),

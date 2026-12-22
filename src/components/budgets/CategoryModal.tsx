@@ -6,6 +6,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useTheme } from '../../context/ThemeContext';
 import {
   CATEGORY_ICONS,
+  CATEGORY_ICON_GROUPS,
   getCategoryIconById,
   getCategoryIconLabel,
 } from '../../data/categoryIcons';
@@ -100,7 +101,7 @@ export function CategoryModal({
 
   const iconGroups = useMemo(
     () =>
-      (['all', 'essentials', 'lifestyle', 'income', 'financial'] as const).map((grp) => ({
+      (['all', ...CATEGORY_ICON_GROUPS] as const).map((grp) => ({
         id: grp,
         label: t(`categoryModal.group.${grp}` as const),
       })),

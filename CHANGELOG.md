@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-22
+- **Expanded 108-Icon Library & Accent-Insensitive Bilingual Search (`categoryIcons.ts`, `CategoryIconBadge.tsx`, `GlassSelectModal.tsx`, `CategoryModal.tsx`, `SubscriptionModal.tsx`, `en.ts`, `es.ts`):**
+  - Expanded `CATEGORY_ICONS` from 52 to **108 practical personal-finance icons** (using existing `lucide-react` imports, zero new dependencies), preserving all legacy icon IDs and organized across 9 logical sections (`Food`, `Transport`, `Home`, `Health`, `Shopping`, `Finance`, `Work & Edu`, `Family & Travel`, `Digital`).
+  - Added rich bilingual `EN`/`ES` labels, slang, and real-world synonym keywords on every icon, plus accent-/diacritic-insensitive search normalization inside `GlassSelectModal.tsx` (e.g., `"café"`/`"cafe"`, `"luz"`/`"electricity"`, `"carro"`/`"fuel"`, `"uni"`/`"tuition"`).
+  - Upgraded the icon picker grid to compact, flicker-free vertical icon tiles (`grid-cols-3 sm:grid-cols-4 md:grid-cols-5`) with horizontally scrollable category group pills across Categories, Budgets, Goals, and Recurring modals.
 - **Debt & Payoff Tracker Redesign for Loans (`LoanCard.tsx`, `LoansView.tsx`, `en.ts`, `es.ts`):**
   - Replaced oversized 2-column loan cards with two clear semantic sections: **`Money I Owe`** (`#F2998D` Coral Pastel) and **`Money Owed to Me`** (`#97F2CC` Mint Green), each displaying a compact header with item count and total remaining balance.
   - Designed distinct **Payoff Tracker strips**: left Due Date / Urgency chip (`FEB 1` / `41d` / overdue highlight), inherited category icon + title + counterparty/category tags, center gradient amortization meter (`X% paid` vs. principal), and right remaining balance + always-visible **`+ Pay` / `+ Abonar`** button + discreet Edit/Delete actions, with zero flickering hover glow and clean mobile stacking.
