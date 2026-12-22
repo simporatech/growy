@@ -3,6 +3,10 @@
 > Historical log of milestones, refactors, and fixes. For the active architectural map, see [CONTEXT.md](./CONTEXT.md).
 
 ## 2026-12-22
+- **Compact Grouped List Redesign for Expense Budgets & Income Goals (`BudgetCard.tsx`, `BudgetsView.tsx`):**
+  - Replaced oversized stacked budget/goal cards with a sleek, high-density `.glass-card overflow-hidden divide-y divide-white/[0.06]` grouped list container.
+  - Each row eliminates redundant numbers: Left shows icon badge + name + compact period & status pills; Center shows a slim gradient progress bar tinted with the category's pastel color (shifting to `#F6C177` near limit / `#F2998D` exceeded); Right shows a single readout (`HNL 0.00 / 500.00` + subtle remaining/over-by subtitle + bold `%`) and discreet Edit/Delete buttons that brighten on hover.
+  - Added subtle horizontal pastel gradient wash per row with zero flickering glow, plus compact 2-line mobile layout (`360px+` safe) while preserving Edit, Add, and **Reassign & Delete**.
 - **Safe 1-Click "Reassign & Delete" Category Workflow (`schema.sql`, `AuthContext.tsx`, `BudgetsView.tsx`, `en.ts`, `es.ts`):**
   - Added atomic `SECURITY DEFINER` PostgreSQL RPC `public.reassign_and_delete_category(p_from_id, p_to_id)` in `supabase/schema.sql` (applied directly to `qixxtepmlubcchknzgbr`) updating `public.user_vaults` (`transactions`, `loans`, `subscriptions`, `deferredPlans`, `budgets`) and `public.deferred_plans` inside a single transaction.
   - Added `reassignAndDeleteCategory(fromId, toId)` to `AuthContext.tsx` so local state, budgets, and charts update immediately after the atomic RPC succeeds (with local-only fallback).

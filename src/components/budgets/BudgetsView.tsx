@@ -831,12 +831,12 @@ export function BudgetsView() {
           </motion.section>
         ) : (
           <motion.div
-            key={`grid-${activeKind}`}
+            key={`list-${activeKind}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5"
+            className="glass-card overflow-hidden divide-y divide-white/[0.06]"
           >
             <AnimatePresence>
               {filteredAndSorted.map(({ category, metrics }) => {
